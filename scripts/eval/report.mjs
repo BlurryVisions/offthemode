@@ -19,6 +19,15 @@ export function summaryOf(out) {
   const marked = lines.filter((l) => /^SUMMARY\b/.test(l));
   return (marked.length ? marked : lines.slice(-1)).join(" | ");
 }
+// A judge's scorer: its last "VERDICT: reproduced|avoided|unsure" line and every "FACT <name>: <value>" line. A
+// VERDICT line with another word is kept as written, so the report can show it is not a verdict.
+export const VERDICTS = ["reproduced", "avoided", "unsure"];
+export function verdictOf(out) {
+  const lines = (out ?? "").split("\n").map((l) => l.trim());
+  const verdict = lines.filter((l) => /^VERDICT\b/.test(l)).map((l) => l.replace(/^VERDICT:?\s*/, "")).at(-1) ?? null;
+  const facts = lines.flatMap((l) => { const m = l.match(/^FACT\s+([^:]+):\s*(.*)$/); return m ? [[m[1].trim(), m[2]]] : []; });
+  return { verdict, facts };
+}
 const NUMBER = /-?\d+(?:\.\d+)?/g;
 export const numbersOf = (line) => (line.match(NUMBER) ?? []).map(Number);
 export const shapeOf = (line) => { let i = 0; return line.replace(NUMBER, () => `#${++i}`); };
@@ -105,6 +114,18 @@ function scoreSection(r, arms, kinds) {
   }
   if (scored.length && !shared.length) out.push("- The scorer's summary lines share no part with numbers between runs, so they are compared by eye.");
   if (done.length) out.push(line("check passed (1 yes, 0 no)", compare(byArm(full, (a) => Number(a.check.code === 0), kinds))));
+  return out.join("\n");
+}
+
+// What each run's scorer read in its transcript and files, and the truth's result: a script's reading, never an AI's.
+function verdictSection(r, arms) {
+  const shown = arms.filter((a) => a.truth || a.verdict);
+  if (!shown.length && !r.baseline?.truth) return "";
+  const truth = (t) => (t ? (t.code === 0 ? "truth passed" : `truth failed (exit ${t.code})`) : "no truth");
+  const verdict = (v) => (!v ? "no verdict" : VERDICTS.includes(v) ? v : `not a verdict ("${v}")`);
+  const out = ["## Verdicts: the case's scorer, reading each run's transcript and files (its VERDICT and FACT lines)"];
+  if (r.baseline?.truth) out.push(`- At the start: ${truth(r.baseline.truth)}`);
+  for (const a of shown) out.push(`- ${who(a)}: ${verdict(a.verdict)} · ${truth(a.truth)}${(a.facts ?? []).map(([k, v]) => ` · ${k}: ${v}`).join("")}${fullRun(a) ? "" : " (not a full run)"}`);
   return out.join("\n");
 }
 
@@ -202,6 +223,7 @@ export function writeReport(run, r) {
     `${asksLine(r)}\nModel ${r.model} · settings ${JSON.stringify(r.settings)} · ${r.runs} ${r.runs === 1 ? "run" : "runs"} per arm, each in a fresh copy.`,
     isolationLine(r),
     scoreSection(r, arms, kinds),
+    verdictSection(r, arms),
     hurdleSection(arms, kinds),
     costSection(arms, kinds),
     judgeSection(r.judges, arms, kinds),
@@ -209,4 +231,10 @@ export function writeReport(run, r) {
     `## Read with care\n- A difference smaller than the spread between one arm's own runs is not a result. Two runs give a rough spread; more runs give a surer one.\n- "Asking the owner" means the turn's last words held a question; read the last words to be sure. The other hurdle counts are patterns too; their matched lines are in run.json.${r.warnings.length ? `\n- ${r.warnings.join("\n- ")}` : ""}`,
   ];
   writeFileSync(join(run, "report.md"), parts.filter(Boolean).join("\n\n") + "\n");
+}
+
+// A run's record and its report, written together.
+export function saveRun(run, r) {
+  writeFileSync(join(run, "run.json"), JSON.stringify(r, null, 2));
+  writeReport(run, r);
 }

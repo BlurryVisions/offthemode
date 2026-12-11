@@ -1,6 +1,8 @@
 // npm run eval: replays real asks through plain Claude Code and through Off the Mode, then measures and scores both.
 //   npm run eval -- <case> [--arms plain,otm] [--runs N] [--prepare] [--no-judge]
 //   npm run eval -- --rejudge <run folder>      runs the blind judges again on a finished run
+//   npm run eval -- --rescore <run folder>      runs the case's truth and scorer again on a finished run
+//   npm run eval -- --history <case>             proves a case on its real past, no model calls (eval/history.mjs)
 //   npm run eval -- --measure <session .jsonl>   a session's tokens and the owner's hurdles, per turn
 //   npm run eval -- --make-smoke                 writes the smoke case, a tiny project, to the cases folder
 // A case is a folder outside this repo ($OTM_EVAL_CASES, default ~/.offthemode/evals; its fields are in
@@ -25,7 +27,8 @@ import { driveArm, cleanEnv } from "./eval/drive.mjs";
 import { sessionFile, sessionUsage, printUsage } from "./eval/measure.mjs";
 import { sessionHurdles } from "./eval/hurdles.mjs";
 import { writeDiffs, pickLetters, judge } from "./eval/blind.mjs";
-import { writeReport } from "./eval/report.mjs";
+import { saveRun as save } from "./eval/report.mjs";
+import { history, rescore, truthAndScore } from "./eval/history.mjs";
 import { makeSmoke } from "./eval/smoke.mjs";
 import { sh, say, logTo, M, gitOr } from "./eval/run.mjs";
 import { canSandbox, fenceFor, profile, probe, probePlaces, probeLines, realish, sessionFolderName, within } from "./eval/sandbox.mjs";
@@ -180,13 +183,12 @@ function leaks() {
   return out;
 }
 
-// The check and the scorer run outside the sandbox, at the start and once an arm's session has ended: nothing they
-// read reaches an arm. (The scorer needs the case's folder; the setup, run while copies are made, the real project.)
-async function checkAndScore(c, dir, logDir) {
-  const env = caseEnv(c, dir);
-  const check = await sh(c.check, { cwd: dir, env, logFile: join(logDir, "check.log") });
-  const score = c.score ? await sh(c.score, { cwd: dir, env, logFile: join(logDir, "score.log") }) : null;
-  return { check: { code: check.code, out: check.out.slice(-4000) }, score: score && { code: score.code, out: score.out.slice(-4000) } };
+// The check, the truth and the scorer run outside the sandbox, at the start and once an arm's session has ended:
+// nothing they read reaches an arm. (The scorer needs the case's folder; the setup, run while copies are made, the
+// real project.) session: the arm's session file, for the scorer.
+async function checkAndScore(c, dir, logDir, session = null) {
+  const check = await sh(c.check, { cwd: dir, env: caseEnv(c, dir), logFile: join(logDir, "check.log") });
+  return { check: { code: check.code, out: check.out.slice(-4000) }, ...(await truthAndScore(c, dir, logDir, session)) };
 }
 
 const nameOf = (a) => `${ARM_NAMES[a.arm]} run ${a.run} (${a.letter})`;
@@ -239,11 +241,6 @@ async function prepare(c, arms, runs, run) {
   return { copies, base, bin, isolation };
 }
 
-function save(run, r) {
-  writeFileSync(join(run, "run.json"), JSON.stringify(r, null, 2));
-  writeReport(run, r);
-}
-
 // The judges for one run: they compare that run's arms, reading masked diffs from a folder of that run's own.
 async function judgeRound(c, run, r, n) {
   const arms = r.arms.filter((a) => a.run === n && a.diff).sort((a, b) => a.letter.localeCompare(b.letter));
@@ -278,10 +275,10 @@ async function playArm(c, a, bin, save) {
   try {
     Object.assign(a, await driveArm({ c, arm: a.arm, run: a.run, dir: a.dir, base: a.base, logDir: a.logDir, tmp: a.tmp, settings: armSettings(c), sid: a.sid, profile: profile(a.fence), claude: bin }));
     a.diff = writeDiffs(a, a.logDir);
-    Object.assign(a, await checkAndScore(c, a.dir, a.logDir));
-    const file = sessionFile(a.sid);
-    a.usage = file ? sessionUsage(file) : null;
-    a.hurdles = file ? sessionHurdles(file) : null;
+    a.session = sessionFile(a.sid);
+    Object.assign(a, await checkAndScore(c, a.dir, a.logDir, a.session));
+    a.usage = a.session ? sessionUsage(a.session) : null;
+    a.hurdles = a.session ? sessionHurdles(a.session) : null;
     say(`${a.who}: ${a.usage ? M(a.usage.total) : "?"} read, check ${a.check.code === 0 ? "passed" : "failed"}`);
   } catch (e) {
     a.error = String(e.stack ?? e);
@@ -342,6 +339,8 @@ async function runCase(arg, opts) {
 
 const HELP = `npm run eval -- <case> [--arms plain,otm] [--runs N] [--prepare] [--no-judge]
 npm run eval -- --rejudge <run folder>
+npm run eval -- --rescore <run folder>
+npm run eval -- --history <case>
 npm run eval -- --measure <session .jsonl>
 npm run eval -- --make-smoke
 cases: ${CASES} · records: ${WORK} · copies: ${COPIES}`;
@@ -349,10 +348,17 @@ cases: ${CASES} · records: ${WORK} · copies: ${COPIES}`;
 try {
   const { values: opts, positionals } = parseArgs({ allowPositionals: true, options: {
     arms: { type: "string" }, runs: { type: "string" }, prepare: { type: "boolean" }, "no-judge": { type: "boolean" },
-    measure: { type: "string" }, rejudge: { type: "string" }, "make-smoke": { type: "boolean" }, help: { type: "boolean" } } });
+    measure: { type: "string" }, rejudge: { type: "string" }, rescore: { type: "string" }, history: { type: "string" },
+    "make-smoke": { type: "boolean" }, help: { type: "boolean" } } });
   if (opts.measure && !existsSync(opts.measure)) throw new CaseError(`no session file at ${opts.measure}`);
   if (opts.measure) printUsage(opts.measure);
   else if (opts.rejudge) await rejudge(opts.rejudge);
+  else if (opts.rescore) await rescore(opts.rescore);
+  else if (opts.history) {
+    const c = loadCase(opts.history);
+    useCopies(c);
+    if (!(await history(c, { records: WORK, newPlace }))) process.exitCode = 1;
+  }
   else if (opts["make-smoke"]) console.log(`smoke case written: ${makeSmoke(CASES)}\nrun it: npm run eval -- smoke`);
   else if (positionals.length === 1 && !opts.help) await runCase(positionals[0], opts);
   else console.log(HELP);

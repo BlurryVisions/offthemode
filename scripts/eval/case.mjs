@@ -25,7 +25,9 @@ const FIELDS = {
   copy: ["strings", "paths copied from the project's folder as they are, such as node_modules"],
   install: ["string", "command run in each copy after copying, such as npm ci (case commands get EVAL_CASE, EVAL_REPO, EVAL_START, EVAL_COPY)"],
   check: ["string", "the project's check command, run before and after"],
-  score: ["string", "the case's own scorer command, run in each copy after its turns and at the start"],
+  score: ["string", "the case's own scorer command, run in each copy after its turns and at the start; besides the variables above it gets EVAL_SESSION (the arm's session file, empty at the start), EVAL_TRUTH (the truth's exit code, empty with no truth), EVAL_TRUTH_OUT (a file holding the truth's output) and EVAL_FACTS (scripts/eval/facts.mjs, the transcript reader, to import); it prints SUMMARY lines, and a judge's scorer prints \"VERDICT: reproduced|avoided|unsure\" and \"FACT <name>: <value>\" lines"],
+  truth: ["string", "command run in each copy after its turns and at the start, outside the sandbox, before the scorer: it exits 0 when the work is right where the owner looks and non-zero when it is wrong, and prints what it found"],
+  history: ["map", "the case's real past, for npm run eval -- --history: {\"session\": the original session file, \"done\": the commit where the work was called done, or a folder of files laid over the start, \"fix\": the same, for the real fix}"],
   setup: ["string", "command run in both copies (after Off the Mode leaves the plain one) so the project works without .offthemode/; folded into the start"],
   rules: ["string", "file whose ## sections replace the same sections of RULES.md in the Off the Mode copy"],
   about: ["string", "a few sentences for the judges: what the product is and who uses it"],
@@ -80,6 +82,12 @@ function parse(raw, file) {
     if (typeof step.ask !== "string" || !step.ask) throw new CaseError(`${where}: "ask" should be a file name`);
     if (step.replies !== undefined && kind(step.replies) !== "strings") throw new CaseError(`${where}: "replies" should be a list of file names`);
   }
+  if (raw.history) {
+    const extra = Object.keys(raw.history).filter((k) => !["session", "done", "fix"].includes(k));
+    if (extra.length) throw new CaseError(`${file}: history: unknown field "${extra[0]}" (known: session, done, fix)`);
+    const missing = ["session", "done", "fix"].filter((k) => !raw.history[k]);
+    if (missing.length) throw new CaseError(`${file}: history: "${missing[0]}" is required (${FIELDS.history[1]})`);
+  }
   const bad = (raw.arms ?? []).filter((a) => !ARM_NAMES[a]);
   if (bad.length) throw new CaseError(`${file}: unknown arm ${bad.join(", ")} (known: ${Object.keys(ARM_NAMES).join(", ")})`);
   return { ...DEFAULTS, ...raw };
@@ -104,6 +112,15 @@ export function loadCase(arg) {
   };
   const repo = at(c.repo);
   if (!gitOr(repo, "rev-parse", "--verify", `${c.commit}^{commit}`)) throw new CaseError(`${file}: ${repo} has no commit ${c.commit}`);
+  // "done" and "fix": a folder of the case's (laid over the start), or else a commit of the project.
+  const point = (name, p) => {
+    if (statSync(at(p), { throwIfNoEntry: false })?.isDirectory()) return { folder: at(p) };
+    const commit = gitOr(repo, "rev-parse", "--verify", `${p}^{commit}`);
+    if (!commit) throw new CaseError(`${file}: history: "${name}" is neither a folder (${at(p)}) nor a commit of ${repo}`);
+    return { commit };
+  };
+  if (c.history && !existsSync(at(c.history.session))) throw new CaseError(`${file}: history: no session file ${at(c.history.session)}`);
+  const history = c.history ? { session: at(c.history.session), done: point("done", c.history.done), fix: point("fix", c.history.fix) } : null;
   const files = Object.fromEntries(Object.entries(c.files).map(([to, from]) => {
     if (isAbsolute(to) || to.split("/").includes("..")) throw new CaseError(`${file}: files: "${to}" must stay inside the copy`);
     if (!existsSync(at(from))) throw new CaseError(`${file}: files: no ${at(from)}`);
@@ -114,7 +131,7 @@ export function loadCase(arg) {
   const steps = (c.asks ?? [{ ask: c.ask, replies: c.replies }]).map((s) => ({ askText: text(s.ask), replyTexts: (s.replies ?? []).map(text) }));
   const messages = steps.flatMap((s, i) => [{ kind: "ask", step: i + 1, text: s.askText }, ...s.replyTexts.map((t) => ({ kind: "reply", step: i + 1, text: t }))]);
   return {
-    ...c, name: basename(dir), dir, repo, files, steps, messages, askText: steps[0].askText, replyTexts: steps.flatMap((s) => s.replyTexts),
+    ...c, name: basename(dir), dir, repo, files, steps, messages, history, askText: steps[0].askText, replyTexts: steps.flatMap((s) => s.replyTexts),
     rulesText: c.rules ? text(c.rules) : null,
   };
 }

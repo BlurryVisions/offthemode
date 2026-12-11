@@ -21,7 +21,8 @@ export function sessionFile(sid) {
 // What the owner typed, with when (the same filter the hurdle counts use).
 const ownerMessages = (file) => lines(file).flatMap((e) => (ownerText(e) ? [{ at: e.timestamp }] : []));
 
-function workflowName(dir, file) {
+// The name of the workflow an agent's file belongs to (its id when the workflow's own file is gone), or null.
+export function workflowName(dir, file) {
   const id = file.match(/\/subagents\/workflows\/([^/]+)\//)?.[1];
   if (!id) return null;
   try { return JSON.parse(readFileSync(join(dir, "workflows", `${id}.json`), "utf8")).workflowName ?? id; } catch { return id; }
