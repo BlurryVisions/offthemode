@@ -66,6 +66,7 @@ try {
     older(30, "I hit my usage limit while you were working, but it has reset now. Please continue from where you left off."),
     older(31, '<pasted_content id="p1">a table</pasted_content> use this table'), older(31.2, "<local-command-stdout>ok</local-command-stdout>"),
     older(31.3, '<cross-session-message from="x">hi</cross-session-message>'), human(31.4, [{ type: "image", source: { type: "base64", data: "" } }]),
+    use(31.6, "c13", "Bash", { command: "grep -r agent notes" }), got(31.7, "c13", "notes/a.md: agentId: zz9 in /x/subagents/workflows/wf_zz9"),
     use(32, "c12", "Bash", { command: "echo 1 > lib/late.js" }),
   ], '{"type":"assistant","timestamp"');
   jsonl(at("sessions", "s1", "subagents", "agent-a1.jsonl"), [
@@ -100,7 +101,7 @@ try {
   test("a line from before the human mark that starts with a tag is the owner's, unless it is Claude Code's own notice",
     () => s.owner[3].text.startsWith("<pasted_content") && !s.owner.some((o) => /^<(local-command|task-notification|cross-session)/.test(o.text)));
   test("a call the session ended before is no change", () => call("c12")?.result === null && call("c12").changes.length === 0);
-  test("a session file copied without its folder names the agents it lost", () => {
+  test("a session file copied without its folder names the agents it lost, and only the agents its own calls started", () => {
     put(at("copied", "s1.jsonl"), readFileSync(file, "utf8"));
     return s.missing.length === 0 && readSession(at("copied", "s1.jsonl")).missing.join() === "a1";
   });

@@ -31,6 +31,7 @@ const BREAKS = [
   ["an owner line from before the human mark dropped when it starts with a tag (review m3)", F, "(!text.startsWith(\"<\") || OWNER_TAG.test(text))", "!text.startsWith(\"<\")", "a line from before the human mark"],
   ["a notice led by any tag taken for the owner's in a session from before the human mark", F, "(!text.startsWith(\"<\") || OWNER_TAG.test(text))", "true", "a line from before the human mark"],
   ["an image the owner sent alone dropped", F, "const owner = e.origin ? e.origin.kind === \"human\" :", "const owner = e.origin ? e.origin.kind === \"human\" && Boolean(text) :", "notices and the owner's own shell commands"],
+  ["an agent named in a command's output taken for a lost agent", F, "|| ![\"Agent\", \"Task\", \"Workflow\"].includes(started.get(b.tool_use_id))", "", "a session file copied without its folder"],
   ["a copied session's lost agents not named (review M3)", F, "missing: missingOf(main.entries, dir, agents)", "missing: []", "a session file copied without its folder"],
   ["the first code change counts the notes", F, "exclude = [\".offthemode/\", \".claude/\", \".git/\", \"node_modules/\"]", "exclude = []", "the first code change skips"],
   ["an agent's worktree taken for Claude Code's own folder", F, ".replace(/^\\.claude\\/worktrees\\/[^/]+(\\/|$)/, \"\")", "", "the first code change skips"],

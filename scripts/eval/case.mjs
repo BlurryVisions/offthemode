@@ -123,7 +123,7 @@ export function loadCase(arg) {
   if (c.history && !existsSync(at(c.history.session))) throw new CaseError(`${file}: history: no session file ${at(c.history.session)}`);
   // A session file copied alone loses its agents' files (the folder of the same name beside it), and with them the facts.
   const lost = c.history ? readSession(at(c.history.session)).missing : [];
-  if (lost.length) throw new CaseError(`${file}: history: the session's agents are not beside ${at(c.history.session)} (${lost.join(", ")}): copy the folder of the same name with it`);
+  if (lost.length) throw new CaseError(`${file}: history: the session's agents are not beside ${at(c.history.session)} (${lost.join(", ")}): copy the folder of the same name with it; a resumed chat keeps its earlier agents in the first chat's folder`);
   const history = c.history ? { session: at(c.history.session), done: point("done", c.history.done), fix: point("fix", c.history.fix) } : null;
   const files = Object.fromEntries(Object.entries(c.files).map(([to, from]) => {
     if (isAbsolute(to) || to.split("/").includes("..")) throw new CaseError(`${file}: files: "${to}" must stay inside the copy`);

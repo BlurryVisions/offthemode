@@ -137,9 +137,12 @@ function agentOf(file, dir) {
 // The agents the chat's tool results name (agentId: x, a workflow's subagents/workflows/wf_ folder) whose files are
 // not beside the session: a session file copied without its folder loses them, and the facts with them.
 function missingOf(entries, dir, agents) {
-  const have = new Set(agents.map((a) => a.id)), out = new Set();
+  const have = new Set(agents.map((a) => a.id)), out = new Set(), started = new Map();
   for (const e of entries) for (const b of Array.isArray(e.message?.content) ? e.message.content : []) {
-    if (b?.type !== "tool_result") continue;
+    if (b?.type === "tool_use") started.set(b.id, b.name);
+    // Only the call that started an agent or a workflow names one of this session's: a command's output can name
+    // any session's (a review read with cat), and taking those for lost agents would refuse a whole case.
+    if (b?.type !== "tool_result" || !["Agent", "Task", "Workflow"].includes(started.get(b.tool_use_id))) continue;
     for (const m of (typeof b.content === "string" ? b.content : JSON.stringify(b.content ?? "")).matchAll(/agentId: (\w+)|\/subagents\/workflows\/(wf_[\w-]+)/g)) {
       if (m[1] && !have.has(m[1])) out.add(m[1]);
       if (m[2] && !existsSync(join(dir, "subagents", "workflows", m[2]))) out.add(m[2]);
