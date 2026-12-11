@@ -11,8 +11,8 @@ import { readSession } from "./facts.mjs";
 const EDITS = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 
 // The plain count of one file: tool_use blocks in assistant lines, failed results, edit-tool calls whose result is
-// not a failure, and in the chat's own file, typed owner lines (not a command run in the chat's shell, !ls) and
-// messages typed while the AI worked.
+// not a failure, and in the chat's own file, typed owner lines (not a command run in the chat's shell, !ls, nor a
+// line the desktop app wrote in the owner's place) and messages typed while the AI worked.
 function plainCount(text, chat) {
   const n = { calls: 0, failed: 0, edits: 0, typed: 0, queued: 0, ids: [] }, edits = new Set(), ok = new Set();
   for (const line of text.split("\n")) {
@@ -27,8 +27,11 @@ function plainCount(text, chat) {
     if (e.type !== "user" || results.length || e.isMeta || e.isCompactSummary || e.isVisibleInTranscriptOnly) continue;
     const c = e.message?.content;
     const words = typeof c === "string" ? c : Array.isArray(c) ? c.filter((b) => b?.type === "text").map((b) => b.text).join(" ") : "";
-    const human = e.origin ? e.origin.kind === "human" : Boolean(e.timestamp && words && !words.startsWith("<") && !words.startsWith("[Request interrupted"));
-    if (human && !words.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim().startsWith("<bash-input>")) { n.typed++; n.ids.push("typed"); }
+    const said = words.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim();
+    const notice = (said.startsWith("<") && !/^<(pasted_content|ide_selection|ide_opened_file|artifact-view-context|command-message)\b/.test(said)) || said.startsWith("[Request interrupted");
+    const host = e.turnOrigin === "host_synthetic" || /^((Background|Task) \(from the session that started this one\)|The app was quit while you were working\.|I hit my usage limit while you were working)/.test(said);
+    const human = !host && (e.origin ? e.origin.kind === "human" : Boolean(e.timestamp && said) && !notice);
+    if (human && !said.startsWith("<bash-input>")) { n.typed++; n.ids.push("typed"); }
   }
   n.edits = [...edits].filter((id) => ok.has(id)).length;
   return n;

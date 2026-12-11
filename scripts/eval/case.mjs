@@ -5,6 +5,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, resolve, isAbsolute, dirname, basename } from "node:path";
 import { homedir } from "node:os";
 import { gitOr } from "./run.mjs";
+import { readSession } from "./facts.mjs";
 
 export const CASES = resolve(process.env.OTM_EVAL_CASES || join(homedir(), ".offthemode", "evals"));
 export const ARM_NAMES = { plain: "Plain Claude Code", otm: "Off the Mode" };
@@ -120,6 +121,9 @@ export function loadCase(arg) {
     return { commit };
   };
   if (c.history && !existsSync(at(c.history.session))) throw new CaseError(`${file}: history: no session file ${at(c.history.session)}`);
+  // A session file copied alone loses its agents' files (the folder of the same name beside it), and with them the facts.
+  const lost = c.history ? readSession(at(c.history.session)).missing : [];
+  if (lost.length) throw new CaseError(`${file}: history: the session's agents are not beside ${at(c.history.session)} (${lost.join(", ")}): copy the folder of the same name with it`);
   const history = c.history ? { session: at(c.history.session), done: point("done", c.history.done), fix: point("fix", c.history.fix) } : null;
   const files = Object.fromEntries(Object.entries(c.files).map(([to, from]) => {
     if (isAbsolute(to) || to.split("/").includes("..")) throw new CaseError(`${file}: files: "${to}" must stay inside the copy`);
