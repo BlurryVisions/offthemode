@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { before, checklist, first, firstChange, isCode, readSession } from "./eval/facts.mjs";
+import { before, checklist, first, firstChange, isCode, readSession, turnAt } from "./eval/facts.mjs";
 import { targets, writes } from "./eval/shell.mjs";
 import { verdictOf } from "./eval/report.mjs";
 import { CaseError, loadCase } from "./eval/case.mjs";
@@ -57,7 +57,7 @@ try {
     use(22, "c9", "Bash", { command: "rm -rf build" }), got(23, "c9", "Permission for this action was denied.", true),
     use(24, "c10", "Bash", { command: "echo 1 > lib/f.js && npm test" }), got(25, "c10", "Exit code 1\nnot ok", true),
     use(25.2, "c11", "Bash", { command: "cd sub && echo x > out.txt" }), got(25.4, "c11"),
-    say(26, "Done: the top command works and the list is right."), notice(27),
+    say(26, "Done: the top command works and the list is right."), notice(27), human(27.5, "<bash-input>git log --oneline</bash-input>"),
     older(28, "thanks, now the tracks"), say(29, "On it."),
   ], '{"type":"assistant","timestamp"');
   jsonl(at("sessions", "s1", "subagents", "agent-a1.jsonl"), [
@@ -85,13 +85,14 @@ try {
   test("a leading cd moves where a shell write's relative path points", () => paths("c11") === `shell:${P}/sub/out.txt`);
   test("a turn's last reply is the text after its last tool call", () => s.turns.length === 3 && s.turns[0].lastReply === ""
     && s.turns[1].by === "queued" && s.turns[1].lastReply === "Done: the top command works and the list is right." && s.turns[2].lastReply === "On it.");
-  test("notices are no owner messages; a line from a version without the human mark is", () => s.owner.length === 3 && s.owner[2].how === "typed");
+  test("notices and the owner's own shell commands are no owner messages; a line from a version without the human mark is", () => s.owner.length === 3 && s.owner[2].how === "typed");
   test("the first code change skips .offthemode/ and .claude/ but not an agent's worktree", () => firstChange(s)?.id === "a1"
     && firstChange(s, { exclude: [] })?.id === "c2" && isCode({ path: `${P}/.claude/worktrees/wf1/lib/g.js` }, P)
     && !isCode({ path: `${P}/.claude/settings.json` }, P) && !isCode({ path: "/tmp/x.js" }, P) && isCode({ path: null }, P));
-  test("first finds a call by name and input pattern, with its place; before compares places", () => first(s, { name: "Bash", input: /cat > lib\// })?.id === "c5"
+  test("first finds a call by name and input pattern, with its place; before compares places; turnAt names the turn", () => first(s, { name: "Bash", input: /cat > lib\// })?.id === "c5"
     && first(s, { name: /Edit$/, who: "agent" })?.id === "a1" && first(s, { kind: "owner", text: /tracks/ })?.how === "typed"
-    && before(call("c2"), firstChange(s)) === true && before(firstChange(s), call("c2")) === false && before(null, call("c2")) === null);
+    && before(call("c2"), firstChange(s)) === true && before(firstChange(s), call("c2")) === false && before(null, call("c2")) === null
+    && turnAt(s, call("c5").pos)?.n === 1 && turnAt(s, call("c6").pos)?.n === 2);
   test("a line that does not parse is counted, not dropped unseen", () => s.bad === 1);
 
   // ---- 2. A CHECKLIST.md: each item's mark and the point lines under it.

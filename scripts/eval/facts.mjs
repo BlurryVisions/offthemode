@@ -31,11 +31,12 @@ const clean = (text) => text.replace(/<system-reminder>[\s\S]*?<\/system-reminde
 const isToolResult = (e) => Array.isArray(e.message?.content) && e.message.content.some((b) => b?.type === "tool_result");
 
 // What the owner typed in the chat: a line Claude Code marks as human; in versions before that mark (the eval's arms
-// run one), a line hurdles.mjs's ownerText takes. Null for any other line.
+// run one), a line hurdles.mjs's ownerText takes. Null for any other line, and for a command the owner ran in the
+// chat's own shell (!ls): the AI answers no such line, so it starts no turn.
 function typed(e) {
   if (e.type !== "user" || e.isSidechain || e.isMeta || e.isCompactSummary || e.isVisibleInTranscriptOnly || isToolResult(e)) return null;
-  if (e.origin) return e.origin.kind === "human" ? clean(textOf(e.message?.content)) : null;
-  return ownerText(e) || null;
+  const said = e.origin ? (e.origin.kind === "human" ? clean(textOf(e.message?.content)) : null) : ownerText(e) || null;
+  return said?.startsWith("<bash-input>") ? null : said;
 }
 
 // What the owner typed while the AI worked: Claude Code holds it and hands it over at the AI's next step, as an

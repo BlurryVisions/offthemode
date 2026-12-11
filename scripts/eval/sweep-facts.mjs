@@ -11,7 +11,8 @@ import { readSession } from "./facts.mjs";
 const EDITS = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 
 // The plain count of one file: tool_use blocks in assistant lines, failed results, edit-tool calls whose result is
-// not a failure, and in the chat's own file, typed owner lines and messages typed while the AI worked.
+// not a failure, and in the chat's own file, typed owner lines (not a command run in the chat's shell, !ls) and
+// messages typed while the AI worked.
 function plainCount(text, chat) {
   const n = { calls: 0, failed: 0, edits: 0, typed: 0, queued: 0, ids: [] }, edits = new Set(), ok = new Set();
   for (const line of text.split("\n")) {
@@ -22,11 +23,12 @@ function plainCount(text, chat) {
     const results = e.type === "user" ? content.filter((b) => b?.type === "tool_result") : [];
     for (const b of results) { if (b.is_error === true) n.failed++; else ok.add(b.tool_use_id); }
     if (!chat || e.isSidechain) continue;
-    if (e.type === "attachment" && e.attachment?.type === "queued_command" && e.attachment.origin?.kind === "human") n.queued++;
+    if (e.type === "attachment" && e.attachment?.type === "queued_command" && e.attachment.origin?.kind === "human") { n.queued++; n.ids.push("queued"); }
     if (e.type !== "user" || results.length || e.isMeta || e.isCompactSummary || e.isVisibleInTranscriptOnly) continue;
     const c = e.message?.content;
     const words = typeof c === "string" ? c : Array.isArray(c) ? c.filter((b) => b?.type === "text").map((b) => b.text).join(" ") : "";
-    if (e.origin ? e.origin.kind === "human" : Boolean(e.timestamp && words && !words.startsWith("<") && !words.startsWith("[Request interrupted"))) n.typed++;
+    const human = e.origin ? e.origin.kind === "human" : Boolean(e.timestamp && words && !words.startsWith("<") && !words.startsWith("[Request interrupted"));
+    if (human && !words.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim().startsWith("<bash-input>")) { n.typed++; n.ids.push("typed"); }
   }
   n.edits = [...edits].filter((id) => ok.has(id)).length;
   return n;
@@ -51,10 +53,10 @@ function sweepOne(file) {
   };
   const want = { calls: plain.calls + agents.calls, chatCalls: plain.calls, agentCalls: agents.calls, failed: plain.failed + agents.failed, edits: plain.edits + agents.edits, typed: plain.typed, queued: plain.queued, agents: agentFiles.length };
   const differ = Object.keys(want).filter((k) => reader[k] !== want[k]);
-  // The order and who made each call: each file's tool calls, in the reader's order, are that file's tool_use ids
-  // in the order the file holds them; positions run 0..n-1; a turn starts at each owner message.
-  const ids = (f) => s.calls.filter((c) => (c.agent?.file ?? null) === f).map((c) => c.id).join();
-  if (ids(null) !== plain.ids.join()) differ.push("the chat's calls in file order");
+  // The order and who made each call: each file's tool calls (and in the chat's file, the owner's messages), in the
+  // reader's order, are what the file holds in its own order; positions run 0..n-1; a turn starts at each message.
+  const ids = (f) => s.events.filter((e) => (e.agent?.file ?? null) === f && (e.kind === "call" || e.kind === "owner")).map((e) => (e.kind === "call" ? e.id : e.how)).join();
+  if (ids(null) !== plain.ids.join()) differ.push("the chat's calls and messages in file order");
   if (perAgent.some(([f, c]) => ids(f) !== c.ids.join())) differ.push("an agent's calls in file order");
   if (s.events.some((e, i) => e.pos !== i)) differ.push("positions");
   if (s.turns.length !== s.owner.length) differ.push("turns");
