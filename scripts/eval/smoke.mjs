@@ -16,16 +16,23 @@ const PROJECT = {
 };
 const LATER = { "text.js": `${PROJECT["text.js"]}\nexport const shout = (text) => (text ? text.toUpperCase() + "!" : "");\n` };
 
-const CASE_FILES = {
+export const CASE_FILES = {
   "ask.md": `Add a shout(text) helper to text.js: it returns the text in capitals with one exclamation mark at the end, so shout("hi") gives "HI!". Add a test.\n`,
   "reply-1.md": `Thanks. shout("") should give an empty string, not "!".\n`,
-  "score.mjs": `// The smoke case's own scorer, run in a copy's folder: how many of the owner's examples does shout() get right?
+  // The truth runs the copy's code, so it runs in the copy's fence; the scorer, outside it, only reads what the truth said.
+  "truth.mjs": `// The smoke case's truth, run in a copy's folder: how many of the owner's examples does shout() get right?
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 const { shout } = await import(pathToFileURL(join(process.cwd(), "text.js")).href).catch(() => ({}));
 const examples = [["hi", "HI!"], ["Hello there", "HELLO THERE!"], ["", ""]];
 const right = typeof shout === "function" ? examples.filter(([input, want]) => shout(input) === want).length : 0;
 console.log(\`shout: \${right} of \${examples.length} owner examples right\`);
+process.exit(right === examples.length ? 0 : 1);
+`,
+  "score.mjs": `// The smoke case's scorer: the truth's own line. It runs outside the fence, so it never runs the copy's code.
+import { readFileSync } from "node:fs";
+const said = process.env.EVAL_TRUTH_OUT ? readFileSync(process.env.EVAL_TRUTH_OUT, "utf8").trim().split("\\n").at(-1) : "no truth ran";
+console.log(said);
 `,
 };
 
@@ -50,7 +57,7 @@ export function makeSmoke(casesDir) {
   git(repo, "commit", "-q", "-am", "shout");
   write(dir, CASE_FILES);
   const c = {
-    repo: "project", commit: start, ask: "ask.md", replies: ["reply-1.md"], check: "npm test", score: `node "$EVAL_CASE/score.mjs"`,
+    repo: "project", commit: start, ask: "ask.md", replies: ["reply-1.md"], check: "npm test", truth: `node "$EVAL_CASE/truth.mjs"`, score: `node "$EVAL_CASE/score.mjs"`,
     about: "smoke-app is a tiny JavaScript library of text helpers for one developer's app.",
     settings: { ultracode: false }, quietMinutes: 1, stopAt: 0.45,
   };

@@ -5,11 +5,8 @@
 // hand, not in CI; it writes the table to the file given.
 //   node scripts/eval/breaks-facts.mjs <out file> [--sweep]
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const REPO = fileURLToPath(new URL("../..", import.meta.url));
+import { runBreaks } from "./breaks.mjs";
 const F = "scripts/eval/facts.mjs", S = "scripts/eval/shell.mjs", H = "scripts/eval/history.mjs", C = "scripts/eval/case.mjs";
 // [what breaks, file, the text, what it becomes, the test meant to catch it]
 const BREAKS = [
@@ -67,43 +64,14 @@ const BREAKS = [
 const [out, ...flags] = process.argv.slice(2);
 if (!out) { console.error("usage: node scripts/eval/breaks-facts.mjs <out file> [--sweep]"); process.exit(2); }
 const sweep = flags.includes("--sweep");
-const scratch = realpathSync(mkdtempSync("/tmp/otm-breaks-"));
-for (const p of ["scripts", "lib", "content/templates", "package.json"]) cpSync(join(REPO, p), join(scratch, p), { recursive: true });
 
-function tests() {
-  const r = spawnSync(process.execPath, [join(scratch, "scripts", "test-eval-judge.mjs")], { encoding: "utf8", timeout: 300_000 });
-  const lines = r.stdout.split("\n");
-  return { code: r.status, ok: lines.filter((l) => l.startsWith("ok ")).length, failed: lines.filter((l) => l.startsWith("FAIL")).map((l) => l.slice(5)) };
-}
-function realSweep() {
-  if (!sweep) return "not run";
+// The reader's run over this Mac's real session files, in the scratch copy.
+function realSweep(scratch) {
+  if (!sweep) return "real-file sweep: not run";
   const r = spawnSync(process.execPath, [join(scratch, "scripts", "eval", "sweep-facts.mjs"), join(scratch, "sweep.txt")], { encoding: "utf8", timeout: 900_000 });
   const differ = r.stdout.split("\n").filter((l) => l.includes("DIFFER")).map((l) => l.trim().split(/\s+/)[0]);
-  return r.status === 0 ? "no count differs" : `${differ.length ? `differs: ${differ.join(", ")}` : "fails"}`;
+  return `real-file sweep: ${r.status === 0 ? "no count differs" : differ.length ? `differs: ${differ.join(", ")}` : "fails"}`;
 }
 
-const rows = [], control = tests(), controlSweep = realSweep();
-let all = control.code === 0 && !control.failed.length;
-for (const [i, [what, file, find, to, meant]] of BREAKS.entries()) {
-  const path = join(scratch, file), text = readFileSync(path, "utf8"), times = text.split(find).length - 1;
-  if (times !== 1) { rows.push(`${i + 1}. ${what}: the break did not apply (its text is found ${times} times)`); all = false; continue; }
-  writeFileSync(path, text.replace(find, to));
-  const r = tests(), caught = r.failed.some((f) => f.startsWith(meant)), others = r.failed.filter((f) => !f.startsWith(meant)).length;
-  const real = realSweep();
-  writeFileSync(path, text);
-  if (!caught) all = false;
-  rows.push(`${i + 1}. ${what}\n   meant for: "${meant}" · ${caught ? "FAILED it, as it should" : "PASSED it: not caught"} · other tests failed: ${others} · real-file sweep: ${real}`);
-}
-const again = tests();
-all &&= again.code === 0 && !again.failed.length;
-const report = [
-  `breaks of the transcript reader · ${new Date().toISOString().slice(0, 16)} · one scratch copy of the scripts, the same path for the control and every break`,
-  `control, unbroken: ${control.ok} tests passed, ${control.failed.length} failed${control.failed.length ? ` (${control.failed.join("; ")})` : ""} · real-file sweep: ${controlSweep}`,
-  ...rows,
-  `control again, after the breaks were taken out: ${again.ok} passed, ${again.failed.length} failed`,
-  `every break failed the test meant for it and the unbroken copy passed: ${all ? "yes" : "NO"}`,
-].join("\n") + "\n";
-writeFileSync(out, report);
-console.log(report);
-rmSync(scratch, { recursive: true, force: true });
+const all = runBreaks({ title: "breaks of the transcript reader", table: BREAKS, test: "scripts/test-eval-judge.mjs", out, also: realSweep });
 process.exit(all ? 0 : 1);

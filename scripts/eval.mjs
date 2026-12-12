@@ -11,8 +11,9 @@
 // empties after 3 days.
 // Each arm runs --runs times (default 2), each time in a fresh copy; the report shows every run and the spread,
 // because one run is one sample. Every claude the eval starts runs in a macOS sandbox (scripts/eval/sandbox.mjs)
-// that can't read the real project, the cases, the records, the other copies or other sessions' records, nor connect
-// to another session; a probe proves it before any token is spent, and the run stops if it doesn't hold.
+// that can't read the real project, the cases, the records, the other copies, other sessions' records or the owner's
+// logins (eval/logins.mjs), nor connect to another session or a login agent; a probe proves it before any token is
+// spent, and the run stops if it doesn't hold. The case's commands run in the copy's fence too, the scorer aside.
 // --prepare makes the copies, proves the sandbox, and runs the check and scorer at the start, for no tokens.
 import { parseArgs } from "node:util";
 import { spawn, execFileSync } from "node:child_process";
@@ -21,16 +22,17 @@ import { join, basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, userInfo } from "node:os";
 import { randomBytes, randomUUID } from "node:crypto";
-import { loadCase, CASES, CaseError, ARM_NAMES, caseEnv } from "./eval/case.mjs";
+import { loadCase, CASES, CaseError, ARM_NAMES } from "./eval/case.mjs";
 import { makeCopy, startDifferences } from "./eval/copy.mjs";
-import { driveArm, cleanEnv } from "./eval/drive.mjs";
+import { driveArm } from "./eval/drive.mjs";
+import { caseCommands, cleanEnv, jail, withLogins } from "./eval/logins.mjs";
 import { sessionFile, sessionUsage, printUsage } from "./eval/measure.mjs";
 import { sessionHurdles } from "./eval/hurdles.mjs";
 import { writeDiffs, pickLetters, judge } from "./eval/blind.mjs";
 import { saveRun as save } from "./eval/report.mjs";
 import { history, rescore, truthAndScore } from "./eval/history.mjs";
 import { makeSmoke } from "./eval/smoke.mjs";
-import { sh, say, logTo, M, gitOr } from "./eval/run.mjs";
+import { say, logTo, M, gitOr } from "./eval/run.mjs";
 import { canSandbox, fenceFor, profile, probe, probePlaces, probeLines, realish, sessionFolderName, within } from "./eval/sandbox.mjs";
 
 // An empty variable counts as unset: resolve("") would be the folder the eval was started from.
@@ -133,7 +135,7 @@ function places(c) {
   };
   const closed = [where.repo, where.cases, where.records, where.copies, ...where.alsoDeny.map(([, p]) => p)].map(realish);
   where.alsoDeny.push(...strayFiles(c, closed).map((p) => ["a temp file or folder naming Off the Mode or the project", p]));
-  return where;
+  return withLogins(where);
 }
 
 // The claude the arms run, by its full path: inside the sandbox, a PATH lookup could land elsewhere.
@@ -183,12 +185,12 @@ function leaks() {
   return out;
 }
 
-// The check, the truth and the scorer run outside the sandbox, at the start and once an arm's session has ended:
-// nothing they read reaches an arm. (The scorer needs the case's folder; the setup, run while copies are made, the
-// real project.) session: the arm's session file, for the scorer.
-async function checkAndScore(c, dir, logDir, session = null) {
-  const check = await sh(c.check, { cwd: dir, env: caseEnv(c, dir), logFile: join(logDir, "check.log") });
-  return { check: { code: check.code, out: check.out.slice(-4000) }, ...(await truthAndScore(c, dir, logDir, session)) };
+// The check, the truth and the scorer, at the start and once an arm's session has ended. The check and the truth run
+// the project's code, which the arm may have written, so they run in the copy's fence (logins.mjs caseCommands); the
+// scorer runs outside. session: the arm's session file, for the scorer.
+async function checkAndScore(c, runner, dir, logDir, session = null) {
+  const check = await runner("check", c.check, { dir, logFile: join(logDir, "check.log") });
+  return { check: { code: check.code, out: check.out.slice(-4000) }, ...(await truthAndScore(c, runner, dir, logDir, session)) };
 }
 
 const nameOf = (a) => `${ARM_NAMES[a.arm]} run ${a.run} (${a.letter})`;
@@ -218,13 +220,13 @@ async function proveFences(c, run, w, all) {
 // For each run, one copy per arm; and a clean copy of the start for the baseline and the judges, with the diffs
 // beside it. Every copy gets its session id and its fence now, so the probe can prove the fence before the run.
 async function prepare(c, arms, runs, run) {
-  const letters = pickLetters(arms.length * runs), copies = [], bin = claudeBin(), w = places(c);
+  const letters = pickLetters(arms.length * runs), copies = [], bin = claudeBin(), w = places(c), runner = caseCommands(c, w);
   for (let n = 1; n <= runs; n++) {
     for (const arm of arms) {
       const letter = letters[copies.length], logDir = join(run, letter), place = newPlace();
       mkdirSync(logDir, { recursive: true });
       say(`${ARM_NAMES[arm]} run ${n}: making its copy`);
-      const copy = await makeCopy(c, { dir: join(place, basename(c.repo)), arm, logFile: join(logDir, "setup.log") });
+      const copy = await makeCopy(c, { dir: join(place, basename(c.repo)), arm, logFile: join(logDir, "setup.log"), runner });
       copies.push({ arm, run: n, letter, logDir, place, tmp: join(place, "tmp"), sid: randomUUID(), turns: [], ...copy });
     }
   }
@@ -234,11 +236,11 @@ async function prepare(c, arms, runs, run) {
   mkdirSync(base.logDir, { recursive: true });
   say("start: making a clean copy for the baseline and the judges");
   const carry = first.setupFiles.map((p) => [join(first.dir, p), p]);
-  await makeCopy(c, { dir: base.dir, arm: "base", source: first.dir, commit: first.base, logFile: join(base.logDir, "setup.log"), carry });
+  await makeCopy(c, { dir: base.dir, arm: "base", source: first.dir, commit: first.base, logFile: join(base.logDir, "setup.log"), carry, runner });
   for (const a of copies) Object.assign(a, { who: nameOf(a), fence: fenceFor(w, { own: a.place, sid: a.sid, bin }) });
   Object.assign(base, { who: "the judges' start copy", fence: fenceFor(w, { own: place, bin }) });
   const isolation = await proveFences(c, run, w, [...copies, base]);
-  return { copies, base, bin, isolation };
+  return { copies, base, bin, isolation, runner };
 }
 
 // The judges for one run: they compare that run's arms, reading masked diffs from a folder of that run's own.
@@ -271,12 +273,12 @@ async function rejudge(run) {
 }
 
 // One arm from its first turn to its score. A failure stays with that arm: the others run on.
-async function playArm(c, a, bin, save) {
+async function playArm(c, a, bin, runner, save) {
   try {
     Object.assign(a, await driveArm({ c, arm: a.arm, run: a.run, dir: a.dir, base: a.base, logDir: a.logDir, tmp: a.tmp, settings: armSettings(c), sid: a.sid, profile: profile(a.fence), claude: bin }));
-    a.diff = writeDiffs(a, a.logDir);
+    a.diff = writeDiffs(a, a.logDir, jail(profile(a.fence), a.tmp, a.dir));
     a.session = sessionFile(a.sid);
-    Object.assign(a, await checkAndScore(c, a.dir, a.logDir, a.session));
+    Object.assign(a, await checkAndScore(c, runner, a.dir, a.logDir, a.session));
     a.usage = a.session ? sessionUsage(a.session) : null;
     a.hurdles = a.session ? sessionHurdles(a.session) : null;
     say(`${a.who}: ${a.usage ? M(a.usage.total) : "?"} read, check ${a.check.code === 0 ? "passed" : "failed"}`);
@@ -317,11 +319,11 @@ async function runCase(arg, opts) {
   warnings.forEach((w) => say(`warning: ${w}`));
   if (runs === 1) warnings.push("one run per arm: there is no spread, so no difference in this report is a result");
 
-  const { copies, base, bin, isolation } = await prepare(c, arms, runs, run);
+  const { copies, base, bin, isolation, runner } = await prepare(c, arms, runs, run);
   for (const w of startWarnings(copies)) { warnings.push(w); say(`warning: ${w}`); }
   say("start: running the check and the scorer");
   const r = { case: c.name, caseDir: c.dir, started: started.toISOString(), steps: c.steps.map((s) => ({ ask: s.askText, replies: s.replyTexts.length })),
-    model: c.model, settings: armSettings(c), runs, bin, isolation, baseline: await checkAndScore(c, base.dir, base.logDir), base, arms: copies, warnings, judges: null };
+    model: c.model, settings: armSettings(c), runs, bin, isolation, baseline: await checkAndScore(c, runner, base.dir, base.logDir), base, arms: copies, warnings, judges: null };
   writeFileSync(join(run, "key.json"), JSON.stringify(Object.fromEntries(copies.map((a) => [a.letter, { arm: a.arm, run: a.run }]))) + "\n");
   save(run, r);
   if (opts.prepare) return say(`prepared, no tokens spent: ${join(run, "report.md")}`);
@@ -330,7 +332,7 @@ async function runCase(arg, opts) {
   for (let n = 1; n <= runs; n++) {
     const round = copies.filter((a) => a.run === n);
     say(`run ${n} of ${runs}: driving ${round.map((a) => ARM_NAMES[a.arm]).join(" and ")} side by side`);
-    await Promise.all(round.map((a) => playArm(c, a, bin, () => save(run, r))));
+    await Promise.all(round.map((a) => playArm(c, a, bin, runner, () => save(run, r))));
   }
   if (c.judge && !opts["no-judge"]) for (let n = 1; n <= runs; n++) await judgeRound(c, run, r, n);
   save(run, r);
@@ -353,11 +355,11 @@ try {
   if (opts.measure && !existsSync(opts.measure)) throw new CaseError(`no session file at ${opts.measure}`);
   if (opts.measure) printUsage(opts.measure);
   else if (opts.rejudge) await rejudge(opts.rejudge);
-  else if (opts.rescore) await rescore(opts.rescore);
+  else if (opts.rescore) await rescore(opts.rescore, (c) => { useCopies(c); return caseCommands(c, places(c)); });
   else if (opts.history) {
     const c = loadCase(opts.history);
     useCopies(c);
-    if (!(await history(c, { records: WORK, newPlace }))) process.exitCode = 1;
+    if (!(await history(c, { records: WORK, newPlace, runner: caseCommands(c, places(c)) }))) process.exitCode = 1;
   }
   else if (opts["make-smoke"]) console.log(`smoke case written: ${makeSmoke(CASES)}\nrun it: npm run eval -- smoke`);
   else if (positionals.length === 1 && !opts.help) await runCase(positionals[0], opts);

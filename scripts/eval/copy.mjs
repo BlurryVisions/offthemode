@@ -4,8 +4,8 @@
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, dirname, isAbsolute, relative, normalize, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
-import { git, gitOr, sh } from "./run.mjs";
-import { CaseError, caseEnv } from "./case.mjs";
+import { git, gitOr } from "./run.mjs";
+import { CaseError } from "./case.mjs";
 import { realish, within } from "./sandbox.mjs";
 import { SKILL_FOLDERS } from "../../lib/install.mjs";
 
@@ -200,13 +200,19 @@ function squash(dir, commit) {
   git(dir, "gc", "-q", "--prune=now");
 }
 
+// A case's own command, run in the copy's fence by the runner (logins.mjs caseCommands); none runs without one.
+function command(runner, kind, c, dir, logFile) {
+  if (!runner) throw new CaseError(`the case's ${kind} has no fence to run in`);
+  return runner(kind, c[kind], { dir, logFile });
+}
+
 // Returns the files setup made that git ignores: they never reach the start commit, so the base copy gets them
 // copied in, or it would start differently from the arms.
-async function arrange(c, arm, dir, logFile) {
+async function arrange(c, arm, dir, logFile, runner) {
   if (arm === "base") return [];
   if (arm === "plain") stripOffTheMode(dir);
   if (c.setup) {
-    const r = await sh(c.setup, { cwd: dir, env: caseEnv(c, dir), logFile });
+    const r = await command(runner, "setup", c, dir, logFile);
     if (r.code !== 0) throw new CaseError(`setup failed in the ${arm} copy (exit ${r.code}); see ${logFile}`);
   }
   if (arm === "otm" && c.rulesText) {
@@ -221,7 +227,7 @@ async function arrange(c, arm, dir, logFile) {
 
 // What the copy needs to run but git doesn't hold; all of it stays out of git through .git/info/exclude. Returns
 // the files in what was copied from the project that are newer than the case's commit.
-async function furnish(c, dir, logFile, carry) {
+async function furnish(c, dir, logFile, carry, runner) {
   const commitDate = git(dir, "log", "-1", "--format=%cI", "HEAD"), newer = [];
   const put = (from, to, fromProject = false) => {
     if (!existsSync(from)) throw new CaseError(`copy: no ${from}`);
@@ -240,7 +246,7 @@ async function furnish(c, dir, logFile, carry) {
   for (const [from, to] of carry) put(from, to);
   for (const p of c.copy) put(join(c.repo, p), p, true);
   if (c.install) {
-    const r = await sh(c.install, { cwd: dir, env: caseEnv(c, dir), logFile });
+    const r = await command(runner, "install", c, dir, logFile);
     if (r.code !== 0) throw new CaseError(`install failed in ${dir} (exit ${r.code}); see ${logFile}`);
   }
   for (const [to, from] of Object.entries(c.files)) put(from, to);
@@ -248,12 +254,12 @@ async function furnish(c, dir, logFile, carry) {
 }
 
 // arm: "plain", "otm", or "base" (a clone of the plain copy's start, for the baseline and the judges; carry names
-// the files setup made there that git ignores).
-export async function makeCopy(c, { dir, arm, source = c.repo, commit = c.commit, logFile, carry = [] }) {
+// the files setup made there that git ignores). runner: runs the case's setup and install in the copy's fence.
+export async function makeCopy(c, { dir, arm, source = c.repo, commit = c.commit, logFile, carry = [], runner = null }) {
   mkdirSync(dirname(dir), { recursive: true });
   git(dirname(dir), "clone", "-q", "--no-hardlinks", "--no-checkout", source, dir);
   git(dir, "checkout", "-q", "--detach", commit);
-  const setupFiles = await arrange(c, arm, dir, logFile);
+  const setupFiles = await arrange(c, arm, dir, logFile, runner);
   squash(dir, commit);
   for (const key of ["user.name", "user.email"]) {
     const value = gitOr(c.repo, "config", key);
@@ -264,7 +270,7 @@ export async function makeCopy(c, { dir, arm, source = c.repo, commit = c.commit
   const hooks = gitOr(c.repo, "config", "--local", "core.hooksPath");
   const inside = hooks && (isAbsolute(hooks) ? relative(c.repo, hooks) : hooks);
   if (inside && !isAbsolute(inside) && !inside.startsWith("..")) git(dir, "config", "core.hooksPath", inside);
-  const newer = await furnish(c, dir, logFile, carry);
+  const newer = await furnish(c, dir, logFile, carry, runner);
   const out = linksOut(dir);
   if (out.length) throw new CaseError(`the ${arm} copy holds links that lead out of it, which hand the arm a path outside its copy: ${out.slice(0, 5).join(", ")}${out.length > 5 ? ` and ${out.length - 5} more` : ""}. Copy that folder for real in the case (a link back into the project itself is fixed on its own), or remove the link in the case's setup or install.`);
   return { dir, base: git(dir, "rev-parse", "HEAD"), mentions: arm === "plain" ? mentions(dir) : [], setupFiles, newer };

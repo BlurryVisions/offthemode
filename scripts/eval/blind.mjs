@@ -1,30 +1,31 @@
 // What each arm changed, as diffs a judge can read without knowing who built which, and the three blind judges.
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { git, track } from "./run.mjs";
+import { gitIn, track } from "./run.mjs";
 import { sandboxed } from "./sandbox.mjs";
 
 // Everything that differs from the start, committed or not, new files included, through a scratch index so the
-// copy's own index stays as the arm left it. .gitignore and .git/info/exclude keep fixtures and installs out.
-function withScratchIndex(dir, fn, index = join(dir, ".git", "eval-index")) {
-  const env = { ...process.env, GIT_INDEX_FILE: index };
-  const run = (...args) => execFileSync("git", args, { cwd: dir, env, encoding: "utf8", maxBuffer: 1 << 30 });
+// copy's own index stays as the arm left it. .gitignore and .git/info/exclude keep fixtures and installs out. Every
+// git here runs in the copy's fence (jailed: logins.mjs jail), as the copy's git settings are the arm's.
+function withScratchIndex(dir, jailed, fn, index = join(dir, ".git", "eval-index")) {
+  const run = (...args) => gitIn(jailed, dir, args, { GIT_INDEX_FILE: index });
   try {
     run("read-tree", "HEAD");
     run("add", "-A");
     return fn(run);
   } finally {
-    rmSync(env.GIT_INDEX_FILE, { force: true });
+    rmSync(index, { force: true });
   }
 }
+const git = (jailed, dir, ...args) => gitIn(jailed, dir, args).trim();
 
 // Claude Code keeps an agent's own worktree inside the project; work left there never reached the copy itself.
 const WORKTREES = ":(exclude).claude/worktrees";
 
-export function changedFiles(dir, base) {
-  return withScratchIndex(dir, (run) => run("diff", "--cached", "--name-only", base, "--", ".", WORKTREES).split("\n").filter(Boolean).length);
+export function changedFiles(dir, base, jailed) {
+  return withScratchIndex(dir, jailed, (run) => run("diff", "--cached", "--name-only", base, "--", ".", WORKTREES).split("\n").filter(Boolean).length);
 }
 
 // What an arm built: changes outside Off the Mode's notes and Claude Code's own folder, in the copy, in each worktree
@@ -32,18 +33,18 @@ export function changedFiles(dir, base) {
 // the arm at the first one, so a run can be measured up to the moment it starts building.
 const BUILT = ["--", ".", ":(exclude).claude", ":(exclude).offthemode"];
 const listed = (out) => out.split("\n").filter(Boolean).length;
-export function codeChanges(dir, base) {
+export function codeChanges(dir, base, jailed) {
   const diff = (run) => listed(run("diff", "--cached", "--name-only", base, ...BUILT));
-  let n = withScratchIndex(dir, diff);
+  let n = withScratchIndex(dir, jailed, diff);
   const here = realpathSync(dir);
-  const trees = git(dir, "worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice("worktree ".length));
+  const trees = git(jailed, dir, "worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice("worktree ".length));
   trees.forEach((tree, i) => {
     try {
-      if (realpathSync(tree) !== here) n += withScratchIndex(tree, diff, join(dir, ".git", `eval-index-${i}`));
+      if (realpathSync(tree) !== here) n += withScratchIndex(tree, jailed, diff, join(dir, ".git", `eval-index-${i}`));
     } catch { /* a worktree being made or removed is read on the next tick */ }
   });
-  for (const ref of git(dir, "for-each-ref", "--format=%(refname)", "refs/heads").split("\n").filter(Boolean)) {
-    n += listed(git(dir, "diff", "--name-only", base, ref, ...BUILT));
+  for (const ref of git(jailed, dir, "for-each-ref", "--format=%(refname)", "refs/heads").split("\n").filter(Boolean)) {
+    n += listed(git(jailed, dir, "diff", "--name-only", base, ref, ...BUILT));
   }
   return n;
 }
@@ -62,9 +63,9 @@ function mask(diff) {
   return { text, marks };
 }
 
-export function writeDiffs(arm, changesDir) {
+export function writeDiffs(arm, changesDir, jailed) {
   const { dir, base, letter, logDir } = arm;
-  return withScratchIndex(dir, (run) => {
+  return withScratchIndex(dir, jailed, (run) => {
     const diff = (...paths) => run("diff", "--cached", "--no-color", "--no-ext-diff", base, "--", ".", WORKTREES, ...paths);
     writeFileSync(join(logDir, "full.diff"), diff());
     const blind = mask(diff(NOTES));
@@ -74,10 +75,10 @@ export function writeDiffs(arm, changesDir) {
       files: stat.length,
       added: stat.reduce((s, [a]) => s + (Number(a) || 0), 0),
       removed: stat.reduce((s, [, r]) => s + (Number(r) || 0), 0),
-      commits: Number(git(dir, "rev-list", "--count", `${base}..HEAD`)),
-      uncommitted: git(dir, "status", "--porcelain").split("\n").filter(Boolean).length,
+      commits: Number(git(jailed, dir, "rev-list", "--count", `${base}..HEAD`)),
+      uncommitted: git(jailed, dir, "status", "--porcelain").split("\n").filter(Boolean).length,
       marks: blind.marks,
-      unmerged: git(dir, "branch", "--no-merged", "HEAD", "--format=%(refname:short)").split("\n").filter(Boolean),
+      unmerged: git(jailed, dir, "branch", "--no-merged", "HEAD", "--format=%(refname:short)").split("\n").filter(Boolean),
     };
   });
 }

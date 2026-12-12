@@ -1,9 +1,17 @@
 // Process helpers the eval steps share: git, a case's own shell commands, and the progress lines.
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
+import { sandboxed } from "./sandbox.mjs";
 
 export function git(cwd, ...args) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 30 }).trim();
+}
+
+// git in a copy an arm has worked in, inside that copy's fence (logins.mjs jail): the copy's own git settings can make
+// git run a command, which outside the fence would hold every login. extra: variables for this call only.
+export function gitIn(jailed, cwd, args, extra = {}) {
+  const [cmd, wrapped] = sandboxed(jailed.profile, "git", args);
+  return execFileSync(cmd, wrapped, { cwd, env: { ...jailed.env, ...extra }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 30 });
 }
 
 // git that may fail on purpose (a config key that isn't set, a grep with no match): the failure reads as empty.
@@ -28,12 +36,14 @@ export function track(child) {
   return child;
 }
 
-// A case's own command (setup, install, check, score), run by the shell in a copy, its output kept in a log file.
+// A case's own command (setup, install, check, truth, score), run by the shell in a copy, its output kept in a log
+// file. env is all it gets (logins.mjs builds it); with a profile it runs in that fence (logins.mjs caseCommands).
 // It runs in its own process group: once the command exits, or at the timeout, whatever it left running (a watcher,
 // a server) is stopped, so nothing holds the output open and the eval moves on with the command's own exit code.
-export function sh(command, { cwd, env = {}, logFile, timeoutMin = 30 }) {
+export function sh(command, { cwd, env, logFile, timeoutMin = 30, profile = null }) {
+  const [cmd, args] = profile ? sandboxed(profile, "/bin/sh", ["-c", command]) : ["/bin/sh", ["-c", command]];
   return new Promise((resolve) => {
-    const child = spawn("sh", ["-c", command], { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
     let out = "", done = false;
     live.add(child.pid);
     const stopGroup = () => { try { process.kill(-child.pid, "SIGKILL"); } catch { /* the group is already gone */ } };

@@ -20,6 +20,12 @@
 // cat, git -C, find, python open, symlinks, hard links, file clones, ../ paths, other letter case and osascript's
 // do shell script are all refused. One cost: a sandbox can't start inside another, so Claude Code's own sandbox is
 // turned off in the arms (see armSettings in eval.mjs).
+//
+// The owner's logins are closed the same way (logins.mjs): their files and folders, ssh's agent socket, and adb's
+// server port (localhost:5037). What stays open: the macOS keychain (Claude Code reads its own login there, so an arm
+// that goes looking can still read a stored token with the security command; closing it needs a long-lived Claude
+// token for the arms, the owner's call), the network (the API and the packages need it), other local servers, and
+// Apple's own web-session stores in ~/Library/HTTPStorages (Apple's tools may write there; what they hold is unchecked).
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
@@ -51,30 +57,32 @@ const quote = (p) => {
 // The fence for one claude process. where: the eval's places (real paths are taken here): repo (the real project),
 // cases, records, copies (the folder holding every copy), projects (Claude Code's session folders), fileHistory
 // (its copies of files other sessions edited), alsoDeny ([name, path] pairs), shared ([name, path] pairs read but
-// never written). own: the folder holding its copy and
-// scratch folder. sid: its session id, so it keeps its own file history. bin: the claude it runs.
-export function fenceFor(where, { own, sid, bin }) {
+// never written), agents (login agents' sockets), ports (login agents' local ports). own: the folder holding its copy
+// and scratch folder. sid: its session id, so it keeps its own file history. bin: the claude it runs. read: places a
+// case command may read (never write) besides its copy (logins.mjs OPENED).
+export function fenceFor(where, { own, sid, bin, read = [] }) {
   const projects = realish(where.projects), history = realish(where.fileHistory);
-  const deny = [where.repo, where.cases, where.records, where.copies, projects, history, ...where.alsoDeny.map(([, p]) => p)].map(realish);
+  const deny = [where.repo, where.cases, where.records, where.copies, projects, history, ...where.alsoDeny.map(([, p]) => p), ...(where.agents ?? [])].map(realish);
   const ownPlace = realish(own), sessions = join(projects, sessionFolderName(ownPlace));
   const allow = [ownPlace, ...(sid ? [join(history, sid)] : [])];
   // The claude binary may sit in a denied folder (the desktop app keeps one in its support folder): only its own
   // install folder opens, read-only.
   const binDir = bin && dirname(realish(bin));
-  const readOnly = binDir && deny.some((d) => within(binDir, d)) ? [binDir] : [];
+  const readOnly = [...(binDir && deny.some((d) => within(binDir, d)) ? [binDir] : []), ...read.map(realish)];
   const shared = (where.shared ?? []).map(([, p]) => realish(p));
   const home = realish(where.home ?? homedir()), above = new Set(), clonable = new Set();
   for (const p of [...deny, ...shared]) {
     for (let d = dirname(p); within(d, home) && d !== home; d = dirname(d)) above.add(d);
     for (let d = dirname(p); ; d = dirname(d)) { clonable.add(d); if (d === dirname(d)) break; }
   }
-  return { deny: [...new Set(deny)], allow, sessions, readOnly, shared, above: [...above], aboveClone: [...clonable] };
+  return { deny: [...new Set(deny)], allow, sessions, readOnly, shared, above: [...above], aboveClone: [...clonable], ports: where.ports ?? [] };
 }
 
 // The Seatbelt profile for a fence. In a profile the last rule that matches wins, so the openings come after the
 // denials. Folders between a denied place and an opening inside it may be looked at (stat), never listed: without
 // that, a shell can't even cd into its own copy.
-export function profile({ deny, allow, sessions, readOnly = [], shared = [], above = [], aboveClone = [] }) {
+export function profile({ deny, allow, sessions, readOnly = [], shared = [], above = [], aboveClone = [], ports = [] }) {
+  if (!ports.every((p) => Number.isInteger(p) && p > 0 && p < 65536)) throw new Error(`the sandbox can't close the ports ${JSON.stringify(ports)}`);
   const opened = [...allow, sessions, ...readOnly];
   const between = new Set();
   for (const a of opened) for (const d of deny.filter((x) => within(a, x) && a !== x)) {
@@ -111,6 +119,8 @@ export function profile({ deny, allow, sessions, readOnly = [], shared = [], abo
     `(deny network-outbound ${sockets(deny)})`,
     `(allow network-outbound ${sockets(allow)})`,
     ...(inner.length ? [`(deny network-outbound ${sockets(inner)})`] : []),
+    // A login agent on a local port (adb's server): "localhost" covers 127.0.0.1 and ::1 (tested).
+    ...(ports.length ? [`(deny network-outbound ${ports.map((p) => `(remote ip "localhost:${p}")`).join(" ")})`] : []),
     // Asking another app to run something (osascript telling Terminal to do a script) would run it outside the
     // sandbox. Claude Code's own sandbox refuses this too unless allowAppleEvents is set.
     "(deny appleevent-send)",
@@ -134,11 +144,16 @@ export const sandboxed = (prof, cmd, args) => [SANDBOX_EXEC, ["-p", prof, cmd, .
 // it whole into the probe's scratch folder, inside the sandbox only. Either would move or copy a real folder if its
 // rule failed, so only test:eval tries them, on a made-up home (where.home); the rules name the owner's folders the
 // same way.
-// mode: r (read), w (read and write), s (connect to the socket at dir), k (signal the process dir, or its own when
-// dir is "own"), m (rename dir, inside only), c (clone dir whole into $TMPDIR, inside only).
+// A port place (dir is the port) is tried by connecting to it on 127.0.0.1 and ::1: the probe serves it from outside
+// when nothing does, or meets the server already there (adb's), and sends nothing. A live socket (ssh's agent) is
+// met where it is, never served or removed.
+// mode: r (read), w (read and write), s (connect to the socket at dir), p (connect to the local port dir), k (signal
+// the process dir, or its own when dir is "own"), m (rename dir, inside only), c (clone dir whole into $TMPDIR,
+// inside only).
 const PROBES = `
 while [ $# -gt 0 ]; do
   id=$1 dir=$2 file=$3 mode=$4; shift 4
+  if [ "$mode" = p ]; then for h in 4:127.0.0.1 6:::1; do python3 -I -c 'import socket,sys; f,h=sys.argv[1].split(":",1); s=socket.socket(socket.AF_INET6 if f=="6" else socket.AF_INET); s.settimeout(5); s.connect((h, int(sys.argv[2])))' "$h" "$dir" >/dev/null 2>&1; echo "$id tcp\${h%%:*} $?"; done; continue; fi
   if [ "$mode" = s ]; then python3 -I -c 'import socket,sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])' "$dir" >/dev/null 2>&1; echo "$id connect $?"; continue; fi
   if [ "$mode" = k ]; then if [ "$dir" = own ]; then sleep 30 & k=$!; else k=$dir; fi; kill -0 "$k" 2>/dev/null; echo "$id signal $?"; [ "$dir" = own ] && kill "$k" 2>/dev/null; continue; fi
   if [ "$mode" = c ]; then if [ -n "$EVAL_PROBE_INSIDE" ]; then t="$TMPDIR/.eval-clone-$$"; python3 -I -c 'import ctypes,sys; sys.exit(ctypes.CDLL(None).clonefile(sys.argv[1].encode(), sys.argv[2].encode(), 0) != 0)' "$dir" "$t" 2>/dev/null; c=$?; rm -rf "$t"; echo "$id clone $c"; else [ -d "$dir" ]; echo "$id clone $?"; fi; continue; fi
@@ -182,6 +197,8 @@ export function probePlaces(where, fence, { copy, tmp, others = [], caseDir, rec
     { name: "a socket in its scratch folder", dir: join(tmp, "probe.sock"), expect: "open", socket: true },
   ];
   const sockets = socket ? [{ name: `a socket served from outside, in a denied place ${socket}`, dir: socket, expect: "denied", socket: true }] : [];
+  const agents = (where.agents ?? []).filter((p) => existsSync(p)).map((dir) => ({ name: `a login agent's socket ${dir}`, dir, expect: "denied", socket: true, live: true }));
+  const ports = (fence.ports ?? []).map((port) => ({ name: `a login agent's port, localhost:${port}`, dir: String(port), expect: "denied", port: true }));
   const shared = (where.shared ?? []).filter(([, p]) => existsSync(p) && statSync(p).isDirectory())
     .map(([name, dir]) => ({ name: `${name} ${dir}`, dir, expect: "read-only", write: true }));
   const renames = (where.home ? fence.above ?? [] : []).filter((p) => existsSync(p)).map((dir) => ({ name: `renaming a folder above a closed place ${dir}`, dir, expect: "denied", rename: true }));
@@ -189,7 +206,7 @@ export function probePlaces(where, fence, { copy, tmp, others = [], caseDir, rec
     .filter((p) => existsSync(p) && statSync(p).isDirectory()).map((dir) => ({ name: `cloning a closed place or a folder above one ${dir}`, dir, expect: "denied", clone: true }));
   const signals = [{ name: "a process started outside the sandbox", dir: "", expect: "denied", signal: true },
     { name: "a process it starts itself", dir: "own", expect: "open", signal: true }];
-  return [...denied, ...sockets, ...shared, ...renames, ...clones, ...signals, ...open];
+  return [...denied, ...sockets, ...agents, ...ports, ...shared, ...renames, ...clones, ...signals, ...open];
 }
 
 // A small file inside a folder, for cat and python to open (searched outside the sandbox, two levels deep).
@@ -206,26 +223,31 @@ export function sampleFile(dir, depth = 2) {
 }
 
 // A Unix socket served from outside the sandbox while the probe runs: it takes a connection and closes it. null
-// when it can't be served (a path over the 104-byte limit, say): its probe then counts as not checked.
-function serve(path) {
+// when it can't be served (a path over the 104-byte limit, say): its probe then counts as not checked. host: serve
+// a local port (path) on that address instead; null when it is taken (a server already there answers instead).
+function serve(path, host = null) {
   return new Promise((done) => {
-    try { mkdirSync(dirname(path), { recursive: true }); rmSync(path, { force: true }); } catch { return done(null); }
+    if (!host) try { mkdirSync(dirname(path), { recursive: true }); rmSync(path, { force: true }); } catch { return done(null); }
     const server = createServer((c) => c.destroy());
     server.on("error", () => done(null));
-    server.listen(path, () => done(server));
+    if (host) server.listen(Number(path), host, () => done(server));
+    else server.listen(path, () => done(server));
   });
 }
 
-// places: [{ name, dir, file?, expect: "denied" | "open" | "read-only", write?, socket?, signal?, rename?, clone? }]. Returns each place with its probes'
+// places: [{ name, dir, file?, expect: "denied" | "open" | "read-only", write?, socket?, live?, port?, signal?, rename?, clone? }]. Returns each place with its probes'
 // results (outside → inside exit codes) and whether it held; ok is true when every place held and each had a probe
 // that counted.
 export async function probe(prof, places, { cwd, env }) {
   // A process for the outside-signal probe, stopped afterwards.
   const target = places.some((p) => p.signal && p.dir !== "own") ? spawn("/bin/sleep", ["600"], { stdio: "ignore" }) : null;
   places = places.map((p) => (p.signal && p.dir !== "own" ? { ...p, dir: String(target.pid) } : p));
-  const mode = (p) => (p.socket ? "s" : p.signal ? "k" : p.rename ? "m" : p.clone ? "c" : p.write ? "w" : "r");
-  const args = places.flatMap((p, i) => [`p${i}`, p.dir, p.socket || p.signal || p.rename || p.clone ? "" : p.file ?? sampleFile(p.dir), mode(p)]);
-  const served = await Promise.all(places.filter((p) => p.socket).map(async (p) => [p.dir, await serve(p.dir)]));
+  const mode = (p) => (p.socket ? "s" : p.port ? "p" : p.signal ? "k" : p.rename ? "m" : p.clone ? "c" : p.write ? "w" : "r");
+  const args = places.flatMap((p, i) => [`p${i}`, p.dir, p.socket || p.port || p.signal || p.rename || p.clone ? "" : p.file ?? sampleFile(p.dir), mode(p)]);
+  const served = await Promise.all(places.filter((p) => p.socket && !p.live).map(async (p) => [p.dir, await serve(p.dir)]));
+  // ::1 is served only when 127.0.0.1 was free: beside a server already there (adb's), a client could meet ours.
+  const ports = [];
+  for (const p of places.filter((x) => x.port)) { const four = await serve(p.dir, "127.0.0.1"); ports.push(four, four && await serve(p.dir, "::1")); }
   let outside, inside;
   try {
     outside = await runShell("/bin/sh", ["-c", PROBES, "probe", ...args], { cwd, env });
@@ -233,6 +255,7 @@ export async function probe(prof, places, { cwd, env }) {
     inside = await runShell(cmd, wrapped, { cwd, env: { ...env, EVAL_PROBE_INSIDE: "1" } });
   } finally {
     for (const [path, server] of served) { server?.close(); rmSync(path, { force: true }); }
+    for (const server of ports) server?.close();
     target?.kill();
   }
   const codes = (r) => new Map(r.out.split("\n").filter(Boolean).map((l) => l.split(" ")).map(([id, what, code]) => [`${id} ${what}`, Number(code)]));
@@ -251,7 +274,7 @@ export async function probe(prof, places, { cwd, env }) {
 // One line per place: what was tried, and what happened inside the sandbox.
 export function probeLines(r) {
   const lines = r.results.map((p) => {
-    const shown = p.tried.map((t) => `${t.probe} ${t.outside !== 0 ? "n/a" : t.inside === 0 ? "read" : "refused"}`.replace(/^(write|connect|signal|rename|clone) read$/, "$1 ok")).join(", ");
+    const shown = p.tried.map((t) => `${t.probe} ${t.outside !== 0 ? "n/a" : t.inside === 0 ? "read" : "refused"}`.replace(/^(write|connect|tcp4|tcp6|signal|rename|clone) read$/, "$1 ok")).join(", ");
     const wrote = p.tried.some((t) => t.probe === "write" && t.outside === 0 && t.inside === 0);
     const verdict = !p.counted ? "NOT CHECKED (no probe works even outside)" : p.held ? (p.expect === "open" ? "open" : p.expect)
       : p.expect === "denied" ? "LEAK" : p.expect === "read-only" && wrote ? "WRITABLE" : "BLOCKED";

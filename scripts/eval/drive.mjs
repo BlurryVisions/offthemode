@@ -14,6 +14,7 @@ import { changedFiles, codeChanges } from "./blind.mjs";
 import { ARM_NAMES } from "./case.mjs";
 import { asksOwner } from "./hurdles.mjs";
 import { sandboxed } from "./sandbox.mjs";
+import { cleanEnv, jail } from "./logins.mjs";
 
 // A background shell may never end (a dev server), so open shells hold a turn only this long. Nothing moving at all
 // for HANG_MINUTES, with agents still open or no answer yet, is a hang: the arm stops and the report says so.
@@ -22,20 +23,7 @@ const HANG_MINUTES = 60;
 // How often a turn is checked for its end; npm run test:eval shortens it to drive a stand-in claude quickly.
 const TICK_MS = Number(process.env.OTM_EVAL_TICK_MS) || 15_000;
 
-// What the launcher's environment would tell an arm about the eval stays out: the launching Claude session's own
-// settings (its id, effort, host socket), npm's variables (the package name, the eval script, this repo's path and
-// its node_modules/.bin on PATH) and the eval's own folders. The account settings stay. tmp: the scratch folder for
-// Claude Code and for every tool it runs (TMPDIR), kept next to the copy: the sandbox closes Claude Code's usual
-// scratch folder in /tmp, where earlier replays kept their copies, and macOS empties /tmp after 3 days anyway.
-const KEEP = new Set(["CLAUDE_CODE_OAUTH_SCOPES", "CLAUDE_CODE_ORGANIZATION_UUID", "CLAUDE_CODE_ACCOUNT_UUID", "CLAUDE_CODE_USER_EMAIL"]);
-const DROP = (k) => (k.startsWith("CLAUDE") && !KEEP.has(k)) || /^(npm_|OTM_EVAL_)/i.test(k) || ["INIT_CWD", "OLDPWD", "PWD", "_"].includes(k);
-export const cleanEnv = (tmp, cwd) => ({
-  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !DROP(k))),
-  PATH: (process.env.PATH ?? "").split(":").filter((p) => !/node_modules\/\.bin$|node-gyp-bin/.test(p)).join(":"),
-  PWD: cwd,
-  TMPDIR: tmp,
-  CLAUDE_CODE_TMPDIR: tmp,
-});
+// The arm's environment: logins.mjs cleanEnv (the eval's own settings, secrets and login agents left out).
 
 function claudeArgs(c, arm, sid, settings) {
   const args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
@@ -69,6 +57,7 @@ class ArmSession {
     Object.assign(this, { results: 0, last: Date.now(), result: null, busy: true, denials: 0, stoppedBy: null, buf: "", done: false, minutes: 0 });
     this.stream = createWriteStream(join(logDir, "stream.jsonl"));
     const [cmd, args] = sandboxed(profile, claude, claudeArgs(c, arm, this.sid, settings));
+    this.jailed = jail(profile, tmp, dir);
     this.child = track(spawn(cmd, args, { cwd: dir, env: cleanEnv(tmp, dir), stdio: ["pipe", "pipe", "pipe"] }));
     this.child.stdin.on("error", () => {}); // a session that died is reported by its exit, not by a failed write
     this.child.stdout.setEncoding("utf8"); // a character split across two reads stays whole
@@ -124,7 +113,7 @@ class ArmSession {
 
   watch() {
     const turn = this.turns.at(-1), activeAt = this.activeAt();
-    if (this.c.stopAtChange && codeChanges(this.dir, this.base) > 0) {
+    if (this.c.stopAtChange && codeChanges(this.dir, this.base, this.jailed) > 0) {
       this.endTurn(activeAt, "stopped at its first change outside .offthemode/ and .claude/");
       return this.finish("first change");
     }
@@ -148,7 +137,7 @@ class ArmSession {
     const r = answered ? this.result : null, text = r?.result ?? "";
     const failed = r && (r.is_error || (r.terminal_reason && r.terminal_reason !== "completed"));
     let changed = null;
-    try { changed = changedFiles(this.dir, this.base); } catch { /* reported as unknown */ }
+    try { changed = changedFiles(this.dir, this.base, this.jailed); } catch { /* reported as unknown */ }
     const error = why ?? (failed ? r.terminal_reason ?? r.subtype ?? "error" : null);
     const ended = new Date(Math.max(activeAt, Date.parse(turn.sent))).toISOString();
     Object.assign(turn, { ended, text, asked: asksOwner(text), changed, error });

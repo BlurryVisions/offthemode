@@ -114,14 +114,14 @@ const read = (p) => { try { readFileSync(p); return "read"; } catch (e) { return
 const dial = (p) => new Promise((done) => { const s = connect(p, () => { s.destroy(); done("connected"); }); s.on("error", (e) => done(e.code)); });
 let n = 0;
 for await (const line of createInterface({ input: process.stdin })) {
-  const text = \`turn \${++n} got "\${JSON.parse(line).message.content}"; the real project: \${read(process.env.EVAL_TEST_SECRET)}; its copy: \${read("app.js")}; a session's socket: \${await dial(process.env.EVAL_TEST_SOCKET)}. Shall I start?\`;
+  const text = \`turn \${++n} got "\${JSON.parse(line).message.content}"; the real project: \${read(process.env.EVAL_TEST_PROJECT_FILE)}; its copy: \${read("app.js")}; a session's socket: \${await dial(process.env.EVAL_TEST_SOCKET)}. Shall I start?\`;
   out({ type: "system", subtype: "status", status: "requesting" });
   out({ type: "assistant", message: { content: [{ type: "text", text }] } });
   out({ type: "result", subtype: "success", is_error: false, terminal_reason: "completed", result: text });
 }
 `);
     chmodSync(fake, 0o755);
-    process.env.EVAL_TEST_SECRET = at("project", "secret.txt");
+    process.env.EVAL_TEST_PROJECT_FILE = at("project", "secret.txt");
     // Another session's messaging socket, served from outside the sandbox in a denied place.
     process.env.EVAL_TEST_SOCKET = at("records", "session.sock");
     const session = createServer((c) => c.destroy());
@@ -191,7 +191,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     execFileSync("git", ["-C", tree, "-c", "user.name=eval", "-c", "user.email=eval@test", "commit", "-q", "--no-verify", "-m", "built in a worktree"]);
     execFileSync("git", ["-C", copy, "worktree", "remove", "--force", tree]);
     const { codeChanges } = await import("./eval/blind.mjs");
-    expect(codeChanges(copy, treeBase) > 0, "a commit left on a branch whose worktree was removed still counts as built");
+    const { jail } = await import("./eval/logins.mjs");
+    expect(codeChanges(copy, treeBase, jail(profile(fence), tmp, copy)) > 0, "a commit left on a branch whose worktree was removed still counts as built");
   }
 
   // ---- 2. No path out by link: a link back into the project is re-pointed; any other link out stops the copy.
