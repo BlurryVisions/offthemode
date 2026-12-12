@@ -19,6 +19,12 @@ const BREAKS = [
   ["the timer isn't armed", M, "const timer = setTimeout(stop, minutes * 60_000);", "const timer = null;", "run: the timer stops a hung run"],
   ["the first context is taken from the wrong call", M, "const first = main.find(", "const first = main.findLast(", "facts: the first context"],
   ["a tool_use with no hook record isn't flagged", M, "ok: !!hook && refused", "ok: refused", "facts: a call with no hook record"],
+  ["the rewrite is skipped", M, "const moved = JSON.stringify(rw.walk(o));", "const moved = line;", "cut with a rewrite: the path becomes the copy's"],
+  ["the rewrite ignores a name that goes on", M, `"(?![A-Za-z0-9_-])", "g"`, `"", "g"`, "cut with a rewrite: the path becomes the copy's"],
+  ["keys are not rewritten", M, "[str(k), walk(x)]", "[k, walk(x)]", "cut with a rewrite: the path becomes the copy's"],
+  ["a project copy outside the moment folder is taken", M, "if (cfg.rewrite && (!within(cfg.rewrite.to, dir)", "if (cfg.rewrite && (false", "the config refuses a rewrite whose project copy"],
+  ["the tmp folder is ignored", M, `tmp = cfg.tmp ?? join(scratch, "tmp");`, `tmp = join(scratch, "tmp");`, "run with a rewrite: claude starts in the project copy"],
+  ["a config whose rewrite isn't the cut's runs", M, "if ((cutAt.rewrite?.from ?? null) !== (cfg.rewrite?.from ?? null) ||", "if (false &&", "run with a rewrite: a config whose rewrite is not the cut's"],
 ];
 if (process.argv[2] === "--breaks") {
   const { runBreaks } = await import("./eval/breaks.mjs");
@@ -57,9 +63,9 @@ const usage = (ctx) => ({ input_tokens: 4, cache_creation_input_tokens: 970, cac
 const SESSION = [
   { type: "queue-operation", operation: "enqueue", sessionId: OLD, timestamp: "2026-12-01T10:00:00.000Z" },
   { type: "api-request-shape", sessionId: OLD, shape: { system: "made-up setup", tools: 3 } },
-  base({ type: "user", uuid: "u1", message: { role: "user", content: "a made-up first ask, café — naïve" } }),
-  { type: "file-history-snapshot", messageId: "u1", snapshot: { trackedFileBackups: {} } },
-  base({ type: "assistant", uuid: "a1", parentUuid: "u1", requestId: "req_1", message: { id: "msg_1", model: "claude-opus-5-5", role: "assistant", content: [{ type: "text", text: "made-up answer" }], usage: usage(20000) } }),
+  base({ type: "user", uuid: "u1", message: { role: "user", content: "a made-up first ask, café — naïve, on /made/up/project/app.txt and /made/up/project; not /made/up/project-two/x or /made/up/projects" } }),
+  { type: "file-history-snapshot", messageId: "u1", snapshot: { trackedFileBackups: { "/made/up/project/app.txt": { backupFileName: "made-up@v1", version: 1 } } } },
+  base({ type: "assistant", uuid: "a1", parentUuid: "u1", requestId: "req_1", message: { id: "msg_1", model: "claude-opus-5-5", role: "assistant", content: [{ type: "text", text: "made-up answer" }, { type: "tool_use", id: "toolu_m", name: "Read", input: { file_path: "/made/up/project/app.txt" } }], usage: usage(20000) } }),
   base({ type: "system", subtype: "compact_boundary", uuid: "c1", logicalParentUuid: "a1", content: "Conversation compacted" }),
   base({ type: "user", uuid: "u2", parentUuid: "c1", isCompactSummary: true, message: { role: "user", content: "a made-up summary" } }),
   base({ type: "assistant", uuid: "a2", parentUuid: "t1", requestId: "req_2", message: { id: "msg_2", model: "claude-opus-5-5", role: "assistant", content: [{ type: "text", text: "made-up reply before the ask" }], usage: usage(262974) } }),
@@ -118,6 +124,25 @@ try {
   });
   await test("the config refuses a moment folder inside a watched place", async () => {
     try { await loadConfig(config(at("project", "inside"))); return "no stop"; } catch (e) { return e.constructor.name === "MomentError" || e.message; }
+  });
+  // A rewrite: the made-up project's path points at a copy inside the moment folder, and the runs start there.
+  const rwDir = at("moment-rw"), rwTo = join(rwDir, "proj"), rwTmp = join(rwDir, "scratch", "tmp");
+  const rwFile = config(rwDir, { rewrite: { from: CWD, to: rwTo }, scratch: rwTo, tmp: rwTmp });
+  let rwMade = null;
+  await test("cut with a rewrite: the path becomes the copy's in every string, keys included, where it ends or goes on with / or ;, and the places are counted", async () => {
+    rwMade = cut(await loadConfig(rwFile));
+    const text = readFileSync(rwMade.copy, "utf8"), lines = readLines(rwMade.copy), keys = Object.keys(JSON.parse(lines[3]).snapshot.trackedFileBackups);
+    const left = text.match(/\/made\/up\/project(?![A-Za-z0-9_-])/g)?.length ?? 0, r = rwMade.rewrite;
+    return (left === 0 && text.includes("/made/up/project-two/x") && text.includes("/made/up/projects") && text.includes(`${rwTo}/app.txt`) && text.includes(`${rwTo};`)
+      && keys.join() === `${rwTo}/app.txt` && JSON.parse(lines[2]).cwd === rwTo && r.from === CWD && r.to === rwTo && r.places === 10 && r.lines === 7) || `left ${left}, keys ${keys}, ${JSON.stringify(r)}`;
+  });
+  await test("cut with a rewrite changes nothing else: the path and the sessionId put back give the original, byte for byte", () => {
+    const copy = readLines(rwMade.copy), orig = readLines(source).slice(0, N - 1);
+    const bad = copy.filter((l, i) => l.split(`"sessionId":"${rwMade.newId}"`).join(`"sessionId":"${OLD}"`).split(rwTo).join(CWD) !== orig[i]);
+    return (copy.length === N - 1 && !bad.length) || `${bad.length} lines differ`;
+  });
+  await test("the config refuses a rewrite whose project copy is outside the moment folder", async () => {
+    try { await loadConfig(config(at("c4"), { rewrite: { from: CWD, to: at("elsewhere", "proj") } })); return "no stop"; } catch (e) { return e.constructor.name === "MomentError" || e.message; }
   });
 
   // ---- hook
@@ -304,6 +329,20 @@ if (mode === "hang") {
     const d = watchOf(7, 7), f = d.folders.find((x) => x.file === "made-up-other.jsonl"), g = d.git.find((x) => x.repo === at("project"));
     return (!d.same && f?.kind === "added" && f.sessionId === "made-up-other" && f.cwd === "/made/up/elsewhere" && g?.added.join() === "?? made-up-untracked.txt") || JSON.stringify(d).slice(0, 300);
   });
+
+  // ---- run with a rewrite: claude starts in the project copy, and nothing of the run's lands inside the copy.
+  put(join(rwTo, "app.txt"), "made up\n");
+  const envFor = (mode) => ({ ...process.env, EVAL_TEST_MODE: mode, EVAL_TEST_OUT: at("standin"), EVAL_TEST_PROJECTS: at("projects"), EVAL_TEST_OTHERS: at("others"), EVAL_TEST_REPO: at("project") });
+  const rwRun = spawnSync(process.execPath, [MOMENT, "run", rwFile, "--runs", "1", "--from", "1"], { env: envFor("rw"), encoding: "utf8", timeout: 40_000 });
+  const rwGiven = existsSync(at("standin", "rw-args.json")) ? JSON.parse(readFileSync(at("standin", "rw-args.json"), "utf8")) : {};
+  await test("run with a rewrite: claude starts in the project copy, finds the cut placed in its project folder, and TMPDIR is the config's tmp, not inside the copy", () =>
+    (rwRun.status === 0 && rwGiven.found && rwGiven.cwd === realpathSync(rwTo) && rwGiven.tmp === rwTmp && readdirSync(rwTo).join() === "app.txt"
+      && !existsSync(join(at("projects"), sessionFolderName(realpathSync(rwTo))))) || `${rwRun.status} ${rwRun.stderr.slice(0, 200)} ${JSON.stringify(rwGiven)}`);
+  const otherFile = join(rwDir, "other.json");
+  put(otherFile, readFileSync(rwFile, "utf8").split(rwTo).join(join(rwDir, "proj2")));
+  const mismatch = spawnSync(process.execPath, [MOMENT, "run", otherFile, "--runs", "1", "--from", "2"], { env: envFor("rw2"), encoding: "utf8", timeout: 40_000 });
+  await test("run with a rewrite: a config whose rewrite is not the cut's is refused before anything runs", () =>
+    (mismatch.status === 1 && mismatch.stderr.includes("cut again") && !existsSync(at("standin", "rw2-args.json")) && !existsSync(join(rwDir, "runs", "2"))) || `${mismatch.status} ${mismatch.stderr.slice(0, 200)}`);
 } finally {
   for (const pid of pids) { try { process.kill(-pid, "SIGKILL"); } catch { /* gone */ } try { process.kill(pid, "SIGKILL"); } catch { /* gone */ } }
   rmSync(root, { recursive: true, force: true });

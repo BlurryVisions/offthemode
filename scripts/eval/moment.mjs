@@ -3,6 +3,9 @@
 // while a PreToolUse hook (hook) refuses every tool call and records it; facts reads each run's facts from its folder
 // alone, so it can be read again without the model. The config (moment.json), every path and the session id stay in
 // the moment folder, never in this repo; the plan and its pass lines are there too.
+// A resumed chat is shown the current text of the files it read or wrote that changed on disk since, so a project that
+// has moved on leaks its later work into the replay. A rewrite in the config points the copy's paths at a copy of the
+// project as it stood at the ask, inside the moment folder, and the runs start there.
 //   node scripts/eval/moment.mjs cut <moment.json>
 //   node scripts/eval/moment.mjs run <moment.json> --runs <R> --from <i>
 //   node scripts/eval/moment.mjs facts <run folder>
@@ -51,15 +54,20 @@ export async function loadConfig(file) {
     maxCalls: num("maxCalls", (x) => Number.isInteger(x) && x >= 1), minutes: num("minutes", (x) => x > 0 && x <= 60),
     projects: c.projects === undefined ? join(homedir(), ".claude", "projects") : path("projects"),
     scratch: c.scratch === undefined ? join(dir, "scratch") : path("scratch"),
+    // TMPDIR for claude and its tools; by default <scratch>/tmp. Set apart when the scratch folder is a project copy.
+    tmp: c.tmp === undefined ? null : path("tmp"),
+    rewrite: c.rewrite === undefined ? null : { from: path("rewrite.from", c.rewrite?.from), to: path("rewrite.to", c.rewrite?.to) },
     watch: { git: (c.watch?.git ?? []).map((p) => path("watch.git", p)), folders: (c.watch?.folders ?? []).map((p) => path("watch.folders", p)) },
   };
   // Nothing a run writes may land in the owner's projects or beside the original session.
   cfg.guarded = [...cfg.watch.git, ...cfg.watch.folders, dirname(cfg.source)];
-  for (const [what, p] of [["the moment folder", dir], ["the scratch folder", cfg.scratch]]) if (cfg.guarded.some((g) => within(p, g))) throw new MomentError(`${what} is inside a watched place or the original's folder`);
+  for (const [what, p] of [["the moment folder", dir], ["the scratch folder", cfg.scratch], ["the tmp folder", cfg.tmp]]) if (p && cfg.guarded.some((g) => within(p, g))) throw new MomentError(`${what} is inside a watched place or the original's folder`);
+  if (cfg.rewrite && (!within(cfg.rewrite.to, dir) || cfg.rewrite.to === dir)) throw new MomentError("rewrite.to: the project copy the paths point at must sit inside the moment folder");
   return cfg;
 }
 
-// ---- cut: lines 1 to N-1 of the original, every sessionId the new id, nothing else changed. The original is only read.
+// ---- cut: lines 1 to N-1 of the original, every sessionId the new id, with a rewrite the project's path the copy's,
+// nothing else changed. The original is only read.
 const parseAt = (line, n) => { try { return JSON.parse(line); } catch { throw new MomentError(`line ${n} of the session is not JSON`); } };
 
 // The chain's leaf: the last message no kept line names as its parent. Resume goes on from it, so it must be the
@@ -67,6 +75,18 @@ const parseAt = (line, n) => { try { return JSON.parse(line); } catch { throw ne
 function leafOf(rows) {
   const parents = new Set(rows.map((r) => r.o.parentUuid).filter(Boolean));
   return rows.findLast((r) => typeof r.o.uuid === "string" && r.o.isSidechain !== true && !parents.has(r.o.uuid)) ?? null;
+}
+
+// The rewrite: `from` becomes `to` in every string of a line, keys included, wherever the path ends there or goes on
+// with a slash or a character no folder name here holds ("/a/orbit", "/a/orbit/x", "/a/orbit;" change; "/a/orbit-two"
+// and "/a/orbits" don't). A full stop counts as an end: a path ends a sentence more often than a name holds one.
+export function rewriter(from, to) {
+  const re = new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![A-Za-z0-9_-])", "g");
+  let places = 0;
+  const str = (s) => s.replace(re, () => { places++; return to; });
+  const walk = (v) => (typeof v === "string" ? str(v) : Array.isArray(v) ? v.map(walk)
+    : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [str(k), walk(x)])) : v);
+  return { walk, places: () => places };
 }
 
 export function cut(cfg) {
@@ -80,17 +100,21 @@ export function cut(cfg) {
   if (at.type !== "user" || textOf(at.message?.content) !== ask) throw new MomentError(`line ${cfg.line} is not the ask (${at.type === "user" ? "its text differs from the ask file" : `a ${at.type} line`})`);
   const rows = all.slice(0, cfg.line - 1).map((l, i) => {
     const o = parseAt(l, i + 1);
-    // Written back, a line must come out byte for byte, so the copy differs in its sessionIds alone.
+    // Written back, a line must come out byte for byte, so the copy differs in its sessionIds (and rewritten paths) alone.
     if (JSON.stringify(o) !== l) throw new MomentError(`line ${i + 1} does not read back byte for byte, so rewriting it could change more than its sessionId`);
     return { n: i + 1, o };
   });
   const leaf = leafOf(rows);
   if (!leaf || leaf.o.uuid !== at.parentUuid) throw new MomentError(`the chain's leaf (line ${leaf?.n ?? "none"}) is not the message the ask followed`);
-  const id = randomUUID(), old = new Set();
-  let rewritten = 0; // lines whose sessionId was set to the new id
+  const id = randomUUID(), old = new Set(), rw = cfg.rewrite ? rewriter(cfg.rewrite.from, cfg.rewrite.to) : null;
+  let rewritten = 0, pathLines = 0; // lines whose sessionId was set to the new id; lines the rewrite changed
   const kept = rows.map(({ o }) => {
     if (typeof o.sessionId === "string") { old.add(o.sessionId); o.sessionId = id; rewritten++; }
-    return JSON.stringify(o);
+    const line = JSON.stringify(o);
+    if (!rw) return line;
+    const moved = JSON.stringify(rw.walk(o));
+    if (moved !== line) pathLines++;
+    return moved;
   });
   const copy = join(cfg.dir, `${id}.jsonl`);
   writeFileSync(copy, kept.join("\n") + "\n", { flag: "wx", mode: 0o600 });
@@ -98,7 +122,8 @@ export function cut(cfg) {
   const out = {
     source: cfg.source, before, after, sourceUnchanged: before.sha256 === after.sha256 && before.size === after.size, line: cfg.line,
     linesKept: kept.length, newId: id, copy, copySha256: sha(copy), copySize: statSync(copy).size, sessionIdsRewritten: rewritten,
-    linesWithoutSessionId: kept.length - rewritten, oldIds: old.size, leafUuid: leaf.o.uuid, leafLine: leaf.n,
+    linesWithoutSessionId: kept.length - rewritten, oldIds: old.size,
+    rewrite: rw ? { ...cfg.rewrite, places: rw.places(), lines: pathLines } : null, leafUuid: leaf.o.uuid, leafLine: leaf.n,
     lastAssistantLine: last?.n ?? null, context: last ? context(last.o.message.usage) : null, at: new Date().toISOString(),
   };
   writeFileSync(record, JSON.stringify(out, null, 2) + "\n");
@@ -214,15 +239,18 @@ export async function runMoment(cfg, { runs, from }) {
   if (!existsSync(cfg.claude)) throw new MomentError(`no claude at ${cfg.claude}`);
   const numbers = Array.from({ length: runs }, (_, k) => from + k), taken = numbers.filter((i) => existsSync(join(cfg.dir, "runs", String(i))));
   if (taken.length) throw new MomentError(`run ${taken.join(", ")} is already there: start from another number`);
-  for (const d of [join(cfg.scratch, "tmp"), join(cfg.dir, "runs")]) mkdirSync(d, { recursive: true, mode: 0o700 });
+  if ((cutAt.rewrite?.from ?? null) !== (cfg.rewrite?.from ?? null) || (cutAt.rewrite?.to ?? null) !== (cfg.rewrite?.to ?? null)) throw new MomentError("the config's rewrite is not the cut's: cut again");
+  if (cfg.rewrite && !existsSync(cfg.rewrite.to)) throw new MomentError(`rewrite.to: no project copy at ${cfg.rewrite.to}`);
+  for (const d of [cfg.tmp ?? join(cfg.scratch, "tmp"), join(cfg.dir, "runs")]) mkdirSync(d, { recursive: true, mode: 0o700 });
   // Claude Code looks a session up in the cwd's project folder first: ~/.claude/projects and the cwd's real path
   // with every character but a-z, A-Z and 0-9 made a dash (2.1.280's own code; sandbox.mjs sessionFolderName).
-  const scratch = realpathSync(cfg.scratch), placedDir = join(cfg.projects, sessionFolderName(scratch)), placed = join(placedDir, `${cutAt.newId}.jsonl`);
+  const scratch = realpathSync(cfg.scratch), tmp = cfg.tmp ?? join(scratch, "tmp");
+  const placedDir = join(cfg.projects, sessionFolderName(scratch)), placed = join(placedDir, `${cutAt.newId}.jsonl`);
   if (!within(placedDir, cfg.projects) || cfg.guarded.some((g) => within(placedDir, g))) throw new MomentError("the copy's place is a watched folder or the original's");
   const before = snapshot(cfg.watch), created = !existsSync(placedDir);
   mkdirSync(placedDir, { recursive: true });
   copyFileSync(cutAt.copy, placed, constants.COPYFILE_EXCL);
-  const ctx = { cfg, id: cutAt.newId, ask, scratch, env: cleanEnv(join(scratch, "tmp"), scratch), placedDir, placed, placedSha: sha(placed), child: null };
+  const ctx = { cfg, id: cutAt.newId, ask, scratch, env: cleanEnv(tmp, scratch), placedDir, placed, placedSha: sha(placed), child: null };
   const cleanup = () => {
     if (ctx.child) try { process.kill(-ctx.child.pid, "SIGKILL"); } catch { /* gone */ }
     rmSync(placed, { force: true });
