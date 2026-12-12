@@ -22,7 +22,7 @@
     "audit": "node scripts/contrast.mjs",
     "usage": "node scripts/agent-usage.mjs",
     "eval": "node scripts/eval.mjs",
-    "test:eval": "node scripts/test-eval.mjs && node scripts/test-eval-judge.mjs && node scripts/test-eval-logins.mjs"
+    "test:eval": "node scripts/test-eval.mjs && node scripts/test-eval-judge.mjs && node scripts/test-eval-logins.mjs && node scripts/test-eval-moment.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.2.0",
