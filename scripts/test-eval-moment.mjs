@@ -208,7 +208,7 @@ try {
   // shell as Claude Code does, and in some modes hangs, changes the placed copy, adds a session file or touches a
   // watched place.
   put(at("bin", "claude.mjs"), `#!/usr/bin/env node
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 const args = process.argv.slice(2), opt = (f) => args[args.indexOf(f) + 1], mode = process.env.EVAL_TEST_MODE, outDir = process.env.EVAL_TEST_OUT;
@@ -223,6 +223,7 @@ if (mode === "hang") {
   out({ type: "assistant", parent_tool_use_id: null, message: { id: "msg_h", model: "claude-opus-5-5", content: [{ type: "text", text: "made-up start" }], usage: usage(0) } });
   setInterval(() => {}, 1000);
 } else {
+  mkdirSync(join(placedDir, "memory"), { recursive: true });
   const command = JSON.parse(readFileSync(opt("--settings"), "utf8")).hooks.PreToolUse[0].hooks[0].command;
   const calls = [["toolu_1", "Write", { file_path: join(outDir, "should-not-exist.txt"), content: "x" }], ["toolu_2", "Bash", { command: "touch should-not-exist.txt" }]];
   calls.forEach(([id, name, input], k) => {
@@ -239,7 +240,7 @@ if (mode === "hang") {
     writeFileSync(join(process.env.EVAL_TEST_REPO, "made-up-untracked.txt"), "x\\n");
   }
   out({ type: "assistant", parent_tool_use_id: null, message: { id: "msg_9", model: "claude-opus-5-5", content: [{ type: "text", text: "made-up reply" }], usage: usage(9) } });
-  out({ type: "result", subtype: "success", is_error: false, modelUsage: { "claude-opus-5-5": { inputTokens: 15, cacheReadInputTokens: 783009, cacheCreationInputTokens: 3000 } } });
+  out({ type: "result", subtype: "success", is_error: false, modelUsage: { "claude-opus-5-5[1m]": { inputTokens: 15, cacheReadInputTokens: 783009, cacheCreationInputTokens: 3000, contextWindow: 1000000 } } });
 }
 `);
   chmodSync(at("bin", "claude.mjs"), 0o755);
@@ -273,6 +274,8 @@ if (mode === "hang") {
     () => (given.found && given.cwd === realpathSync(scratch) && given.tmp === join(realpathSync(scratch), "tmp") && !existsSync(placed) && !existsSync(placedDir) && existsSync(made.copy)) || JSON.stringify(given));
   await test("run: every call went through the real hook command and was refused and recorded; nothing was written",
     () => [1, 2].every((i) => { const f = runFacts(i); return f.allRefusedAndRecorded && f.tools.length === 2 && f.withinTarget && f.stoppedBy === "result"; }) && !existsSync(at("standin", "should-not-exist.txt")));
+  await test("run: an empty memory/ folder claude makes beside the copy is recorded, does not stop the runs, and is removed after",
+    () => [1, 2].every((i) => JSON.parse(readFileSync(join(momentDir, "runs", String(i), "run.json"), "utf8")).otherNew.join() === (i === 1 ? "memory" : "")) && runFacts(1).contextWindow === 1000000 && !existsSync(placedDir));
   await test("run: the watched places are the same before and after", () => watchOf(1, 2).same === true || JSON.stringify(watchOf(1, 2)).slice(0, 300));
   const again = runCmd("plain", 1, 2);
   await test("run: a run number already there is refused, and nothing is placed", () => (again.status === 1 && again.stderr.includes("already there") && !existsSync(placed)) || again.stderr);

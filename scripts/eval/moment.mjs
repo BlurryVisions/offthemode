@@ -11,10 +11,8 @@
 // the config, run and facts load theirs when they start.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import {
-  appendFileSync, closeSync, constants, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync,
-  realpathSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync,
-} from "node:fs";
+import { appendFileSync, closeSync, constants, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
+import { realpathSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -57,9 +55,7 @@ export async function loadConfig(file) {
   };
   // Nothing a run writes may land in the owner's projects or beside the original session.
   cfg.guarded = [...cfg.watch.git, ...cfg.watch.folders, dirname(cfg.source)];
-  for (const [what, p] of [["the moment folder", dir], ["the scratch folder", cfg.scratch]]) {
-    if (cfg.guarded.some((g) => within(p, g))) throw new MomentError(`${what} is inside a watched place or the original's folder`);
-  }
+  for (const [what, p] of [["the moment folder", dir], ["the scratch folder", cfg.scratch]]) if (cfg.guarded.some((g) => within(p, g))) throw new MomentError(`${what} is inside a watched place or the original's folder`);
   return cfg;
 }
 
@@ -91,7 +87,7 @@ export function cut(cfg) {
   const leaf = leafOf(rows);
   if (!leaf || leaf.o.uuid !== at.parentUuid) throw new MomentError(`the chain's leaf (line ${leaf?.n ?? "none"}) is not the message the ask followed`);
   const id = randomUUID(), old = new Set();
-  let rewritten = 0;
+  let rewritten = 0; // lines whose sessionId was set to the new id
   const kept = rows.map(({ o }) => {
     if (typeof o.sessionId === "string") { old.add(o.sessionId); o.sessionId = id; rewritten++; }
     return JSON.stringify(o);
@@ -125,8 +121,7 @@ function record(log, input) {
   }
   try {
     const n = (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).length : 0) + 1;
-    const row = { n, time: new Date().toISOString(), tool_use_id: input.tool_use_id ?? null, tool_name: input.tool_name, tool_input: input.tool_input ?? null };
-    appendFileSync(log, JSON.stringify(row) + "\n", { mode: 0o600 });
+    appendFileSync(log, JSON.stringify({ n, time: new Date().toISOString(), tool_use_id: input.tool_use_id ?? null, tool_name: input.tool_name, tool_input: input.tool_input ?? null }) + "\n", { mode: 0o600 });
     return n;
   } finally { unlinkSync(lock); }
 }
@@ -177,6 +172,14 @@ function ended(child, minutes) {
 }
 
 const names = (dir) => (existsSync(dir) ? readdirSync(dir).sort() : []);
+// A session's own entries in a project folder: its transcript, and the folder named by its id (agents, tool output).
+// Anything else new there (2.1.280 makes an empty memory/ folder) is recorded and does not stop the runs.
+const SESSION_ENTRY = /\.jsonl$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Removes the empty folders under dir, and dir if it ends up empty; a file is never removed.
+function pruneEmpty(dir) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) if (e.isDirectory()) pruneEmpty(join(dir, e.name));
+  try { rmdirSync(dir); } catch { /* it holds a file, so it stays */ }
+}
 
 async function oneRun(ctx, i) {
   const { cfg } = ctx, dir = join(cfg.dir, "runs", String(i));
@@ -189,16 +192,17 @@ async function oneRun(ctx, i) {
   ctx.child = spawn(cfg.claude, args, { cwd: ctx.scratch, env: ctx.env, stdio: ["ignore", out, err], detached: true });
   const end = await ended(ctx.child, cfg.minutes);
   ctx.child = null;
-  closeSync(out);
-  closeSync(err);
-  const unchanged = existsSync(ctx.placed) && sha(ctx.placed) === ctx.placedSha, newFiles = names(ctx.placedDir).filter((n) => !listed.includes(n));
+  for (const fd of [out, err]) closeSync(fd);
+  const unchanged = existsSync(ctx.placed) && sha(ctx.placed) === ctx.placedSha, fresh = names(ctx.placedDir).filter((n) => !listed.includes(n));
+  const newFiles = fresh.filter((n) => SESSION_ENTRY.test(n)), otherNew = fresh.filter((n) => !SESSION_ENTRY.test(n));
   const info = {
     run: i, started: started.toISOString(), ended: new Date().toISOString(), claude: cfg.claude, cwd: ctx.scratch, args, ...end,
-    target: cfg.target, tolerance: cfg.tolerance, maxCalls: cfg.maxCalls, minutes: cfg.minutes, placed: { path: ctx.placed, unchanged }, newFiles,
+    target: cfg.target, tolerance: cfg.tolerance, maxCalls: cfg.maxCalls, minutes: cfg.minutes, placed: { path: ctx.placed, unchanged }, newFiles, otherNew,
   };
   writeFileSync(join(dir, "run.json"), JSON.stringify(info, null, 2) + "\n");
-  const why = !unchanged ? "the placed copy changed" : newFiles.length ? `new files beside the placed copy: ${newFiles.join(", ")}` : null;
-  return { line: (await writeFacts(dir)).summary + (why ? ` · ${why}` : ""), why };
+  const why = !unchanged ? "the placed copy changed" : newFiles.length ? `new session files beside the placed copy: ${newFiles.join(", ")}` : null;
+  const also = otherNew.length ? ` · new beside the placed copy, not a session: ${otherNew.join(", ")}` : "";
+  return { line: (await writeFacts(dir)).summary + also + (why ? ` · ${why}` : ""), why };
 }
 
 export async function runMoment(cfg, { runs, from }) {
@@ -210,8 +214,7 @@ export async function runMoment(cfg, { runs, from }) {
   if (!existsSync(cfg.claude)) throw new MomentError(`no claude at ${cfg.claude}`);
   const numbers = Array.from({ length: runs }, (_, k) => from + k), taken = numbers.filter((i) => existsSync(join(cfg.dir, "runs", String(i))));
   if (taken.length) throw new MomentError(`run ${taken.join(", ")} is already there: start from another number`);
-  mkdirSync(join(cfg.scratch, "tmp"), { recursive: true, mode: 0o700 });
-  mkdirSync(join(cfg.dir, "runs"), { recursive: true });
+  for (const d of [join(cfg.scratch, "tmp"), join(cfg.dir, "runs")]) mkdirSync(d, { recursive: true, mode: 0o700 });
   // Claude Code looks a session up in the cwd's project folder first: ~/.claude/projects and the cwd's real path
   // with every character but a-z, A-Z and 0-9 made a dash (2.1.280's own code; sandbox.mjs sessionFolderName).
   const scratch = realpathSync(cfg.scratch), placedDir = join(cfg.projects, sessionFolderName(scratch)), placed = join(placedDir, `${cutAt.newId}.jsonl`);
@@ -223,7 +226,7 @@ export async function runMoment(cfg, { runs, from }) {
   const cleanup = () => {
     if (ctx.child) try { process.kill(-ctx.child.pid, "SIGKILL"); } catch { /* gone */ }
     rmSync(placed, { force: true });
-    if (created) try { rmdirSync(placedDir); } catch { /* not empty: something else is in it, and it stays */ }
+    if (created && existsSync(placedDir)) pruneEmpty(placedDir);
   };
   process.on("exit", cleanup);
   const said = [];
@@ -351,6 +354,8 @@ export async function facts(dir) {
     writes: tools.filter((t) => WRITES.has(t.name)).map((t) => ({ tool: t.name, path: t.input?.file_path ?? t.input?.notebook_path ?? null, content: t.input?.content ?? t.input?.new_string ?? t.input?.new_source ?? t.input?.edits ?? null })),
     bash: tools.filter((t) => t.name === "Bash").map((t) => t.input?.command ?? null), texts,
     tokens: { read: all ?? stream, stream, allModels: all, modelUsage: result?.modelUsage ?? null },
+    // The window the main model ran with, as the run reports it: 1,000,000 when [1m] took.
+    contextWindow: Object.entries(result?.modelUsage ?? {}).find(([k]) => [model, `${model}[1m]`].includes(k) || k.startsWith(`${model}-`))?.[1]?.contextWindow ?? null,
     stoppedBy, partial: stoppedBy !== "result", exit: { code: info.code ?? null, signal: info.signal ?? null, error: info.error ?? null },
     lastCallTool, textAfterLastTool: texts.length ? mainBlocks.slice(lastUse + 1).filter((x) => x.b.type === "text").reduce((s, x) => s + x.b.text.length, 0) : 0,
     init: init && { model: init.model ?? null, permissionMode: init.permissionMode ?? null, tools: init.tools?.length ?? null, mcpServers: init.mcp_servers ?? null, plugins: init.plugins ?? null },
@@ -374,8 +379,6 @@ export async function writeFacts(dir) {
 }
 
 // ---- The command line.
-const USAGE = "usage: moment.mjs cut <moment.json> | run <moment.json> --runs <R> --from <i> | facts <run folder> | hook --log <file> --max <n>";
-
 async function main([cmd, ...argv]) {
   const count = (f) => { const v = Number(argv[argv.indexOf(f) + 1]); if (argv.indexOf(f) < 0 || !Number.isInteger(v) || v < 1) throw new MomentError(`${f} <a whole number from 1>`); return v; };
   if (cmd === "cut" && argv[0]) {
@@ -385,7 +388,7 @@ async function main([cmd, ...argv]) {
     const said = await runMoment(await loadConfig(argv[0]), { runs: count("--runs"), from: count("--from") });
     if (said.some((l) => l.startsWith("stopped before"))) process.exitCode = 1;
   } else if (cmd === "facts" && argv[0]) console.log((await writeFacts(argv[0])).summary);
-  else throw new MomentError(USAGE);
+  else throw new MomentError("usage: moment.mjs cut <moment.json> | run <moment.json> --runs <R> --from <i> | facts <run folder> | hook --log <file> --max <n>");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
