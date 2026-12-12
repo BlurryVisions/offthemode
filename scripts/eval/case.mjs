@@ -12,6 +12,9 @@ export const ARM_NAMES = { plain: "Plain Claude Code", otm: "Off the Mode" };
 
 export class CaseError extends Error {}
 
+// The levels claude --effort accepts (Claude Code 2.1.x); settings files stop at xhigh, so max goes on the command line.
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+
 // What a case's own commands (setup, install, check, score) get to find their way.
 export const caseEnv = (c, copy) => ({ EVAL_CASE: c.dir, EVAL_REPO: c.repo, EVAL_START: c.commit, EVAL_COPY: copy });
 
@@ -35,6 +38,7 @@ const FIELDS = {
   goals: ["string", "for the judges: what the owner needs, in short"],
   arms: ["strings", "which arms to run: plain, otm (default both)"],
   model: ["string", "model for both arms and the judges"],
+  effort: ["string", "the arms' effort, as claude --effort takes it: low, medium, high, xhigh or max (the account's own when absent); a replay matches the original session's"],
   settings: ["object", "Claude Code settings for both arms, such as ultracode"],
   mcp: ["string", "the Off the Mode server the otm arm uses (a local one tests a branch)"],
   disallow: ["strings", "tools denied in both arms, besides git push"],
@@ -89,6 +93,7 @@ function parse(raw, file) {
     const missing = ["session", "done", "fix"].filter((k) => !raw.history[k]);
     if (missing.length) throw new CaseError(`${file}: history: "${missing[0]}" is required (${FIELDS.history[1]})`);
   }
+  if (raw.effort !== undefined && !EFFORTS.includes(raw.effort)) throw new CaseError(`${file}: "effort" should be one of ${EFFORTS.join(", ")}, not ${JSON.stringify(raw.effort)}`);
   const bad = (raw.arms ?? []).filter((a) => !ARM_NAMES[a]);
   if (bad.length) throw new CaseError(`${file}: unknown arm ${bad.join(", ")} (known: ${Object.keys(ARM_NAMES).join(", ")})`);
   return { ...DEFAULTS, ...raw };

@@ -25,11 +25,12 @@ const TICK_MS = Number(process.env.OTM_EVAL_TICK_MS) || 15_000;
 
 // The arm's environment: logins.mjs cleanEnv (the eval's own settings, secrets and login agents left out).
 
-function claudeArgs(c, arm, sid, settings) {
+export function claudeArgs(c, arm, sid, settings) {
   const args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
     "--session-id", sid, "--model", c.model, "--settings", JSON.stringify(settings),
     "--permission-mode", "auto", "--permission-prompts", "none",
     "--disallowedTools", "Bash(git push*)", ...c.disallow, "--strict-mcp-config"];
+  if (c.effort) args.push("--effort", c.effort);
   if (arm === "otm") {
     args.push("--mcp-config", JSON.stringify({ mcpServers: { offthemode: { type: "http", url: c.mcp } } }), "--allowedTools", "mcp__offthemode");
   }

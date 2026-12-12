@@ -15,6 +15,7 @@ import { makeCopy, linksOut } from "./eval/copy.mjs";
 import { sessionHurdles, asksOwner, asksGoAhead, handSteps, INTERNAL } from "./eval/hurdles.mjs";
 import { compare, summaryOf, shapeOf, numbersOf, partsOf, writeReport } from "./eval/report.mjs";
 import { loadCase, CaseError } from "./eval/case.mjs";
+import { claudeArgs } from "./eval/drive.mjs";
 import { sessionFile } from "./eval/measure.mjs";
 
 let failures = 0;
@@ -346,6 +347,12 @@ for await (const line of createInterface({ input: process.stdin })) {
     write({ ask: "ask-1.md", replies: ["reply-1a.md"] });
     const single = loadCase(dir);
     expect(single.messages.length === 2 && single.steps.length === 1 && single.askText === "first ask", "a one-ask case still works as before");
+    const effortOf = (x) => { const a = claudeArgs(x, "otm", "sid", {}), i = a.indexOf("--effort"); return i < 0 ? null : a[i + 1]; };
+    expect(effortOf(single) === null, "a case with no effort leaves the arm at the account's own");
+    write({ ask: "ask-1.md", effort: "max" });
+    expect(effortOf(loadCase(dir)) === "max", "a case's effort reaches the arm's command line");
+    write({ ask: "ask-1.md", effort: "maximum" });
+    await throws(() => loadCase(dir), /"effort" should be one of/, "an effort claude does not take is caught");
   }
 } finally {
   rmSync(root, { recursive: true, force: true });
