@@ -44,7 +44,7 @@ Evidence: observed (the built commands and server), hypothesis for how it feels 
 | Promise | Target |
 |---|---|
 | Time to the moment of value | about 10 minutes on a small project, longer on a large codebase; one paste or one click, then "set up off the mode" |
-| Confirm dialogs allowed | none on the site; commands wait for a go before they write (talk first), except /revisit-state, which saves only STATE.md and DECISIONS.md, when typed or after work changes files or settles a decision (D-020, D-021) |
+| Confirm dialogs allowed | none on the site; commands wait for a go before they write (talk first), except /revisit-state, which saves only STATE.md, DECISIONS.md and the owner's points in CHECKLIST.md, when typed or after work changes files, settles a decision or closes a point (D-020, D-021, D-044) |
 | Works offline | the skills do; the link needs the internet |
 
 ## Success and constraints
