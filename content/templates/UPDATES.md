@@ -10,6 +10,9 @@ A project's line that still reads as a Was (its words, with that project's value
 - RULES.md §Done means verified · Was: "Checks pass, the thing actually ran, and UI changes were looked at on screen in the real app, ... "Should work" is not done: say what you verified and how." · Now: the paragraph starting "Say done by the points"
 - CHECKLIST.md · Was: no line starting "Points:" in the header · Now: the line starting "Points:", after the one starting "Marks:"; the items stay as they are, and the section starting "## Asks outside the plan" goes in above "## Changes"
 
+## 2026-12-23 · big runs and batch runs start without a rough cost (D-043)
+- RULES.md §Efficiency · Was: "- Big runs (several agents, or hours): one I asked for gets its rough cost in the read-back and starts; one I didn't, run lean and offer it with its cost. Token cost is not a one-way door. A build's pieces and its fresh review are never cut back to run lean; a build of several pieces, or one that takes hours, still gets its rough cost in the read-back." · Now: the line starting "- Big runs"
+
 ## 2026-10-29 · the owner's rules get rule checks, screens are checked on real data (D-031)
 - RULES.md §Done means verified · Was: "Checks pass, the thing actually ran, and UI changes were looked at on screen. "Should work" is not done: say what you verified and how." · Now: the paragraph starting "Say done by the points"
 
