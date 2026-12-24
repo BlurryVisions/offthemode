@@ -148,7 +148,7 @@ A guide adds one of these to `.offthemode/` only when its work needs it. Setup c
 
 Code a guide calls for, such as design tokens, scripts and tests, is ordinary project code: it lives where code belongs and is written like any other change. Screenshots go to `shots/`, which stays out of git.
 
-Say "set up off the mode" again on a project that is already set up and you get its status: where things stand, and what's next on the checklist.
+Say "set up off the mode" again on a project that is already set up and you get its status: where things stand, and the walk's first broken step, which is next.
 
 To read the folder without opening each file, type `/view-project` or say "view the project": it opens the checklist, the plan, the plain summary, the decisions, where things stand and the last reassess as one page in your browser, and writes nothing in the project. Or open the view at https://offthemode.vercel.app/view and pick the `.offthemode` folder; Chrome remembers it for next time. Either way the files are read on your machine and nothing is uploaded. Setup, `revisit-checklist`, `reassess` and `revisit-glossary` end with both:
 

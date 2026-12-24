@@ -40,7 +40,7 @@ Speed
 - (UI) Every section checked at each of screenshot_sizes: grids fill their rows, nothing orphaned, clipped or overflowing
 - (native) The heaviest interaction stays smooth in a profile build
 Experience
-- (UI) Every screen has empty, loading, error, offline and no-permission states, each with one next action
+- (UI) Every screen handles the states its walk can reach (empty, loading, error, offline, no permission), each with one next action
 - (UI) Undo instead of confirm; state survives reload and back; the core job works by keyboard only and by touch only
 - Errors, logs and messages say what happened and what to do next
 Code

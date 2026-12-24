@@ -114,7 +114,7 @@ function parseProduct(md) {
 // STATE.md's "## The walk": the main job in a sentence, then "- [x] 1 text" steps; null when there is none.
 function parseWalk(md) {
   const body = lines(sections(md).find((s) => /^The walk/i.test(s.title))?.body);
-  const steps = body.map((l) => l.match(/^- \[([ x])\] (\d+)\.? (.+)$/)).filter(Boolean).map((m) => ({ n: Number(m[2]), text: m[3].trim(), works: m[1] === "x" }));
+  const steps = body.map((l) => l.match(/^- \[([ xX])\] (\d+)\.? (.+)$/)).filter(Boolean).map((m) => ({ n: Number(m[2]), text: m[3].trim(), works: m[1] !== " " }));
   return steps.length ? { job: (body.find((l) => l.trim() && !l.startsWith("- ")) || "").split(" · run by")[0].trim(), steps } : null;
 }
 

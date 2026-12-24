@@ -282,8 +282,8 @@ tokens.css is locked at v1. Build /specimen, one page rendering the whole visual
 1. Type: every scale step with its token, size, leading and tracking; a paragraph at measure; tabular vs proportional numerals; mono.
 2. Colour: every token as a swatch with its oklch value, its WCAG contrast ratio against bg, surface-1 and surface-2, and APCA Lc as a second opinion, light and dark side by side. If .offthemode/RULES.md §Budgets holds contrast keys, every ink/surface and on-accent/accent pair meets contrast_text (contrast_large at WCAG large sizes), and {{?AUDIT_CMD}} fails the run when one doesn't.
 3. Space, radii (with their concentric inner values), lines and elevation as rulers. Motion: every duration x easing and spring as a replayable demo beside its reduced-motion variant.
-4. Components in ALL states (default, hover, focus-visible, pressed, disabled, loading, error, empty): buttons (primary, secondary, quiet), input, select, checkbox, switch, tabs, menu, dialog, sheet, toast, tooltip, table row, list item, skeleton, empty state.
-5. Data: a line, bar, area and table on large realistic data with the --data-* tokens and the highlight rule, direct labels, and designed empty, partial and loading chart states; shoot it with the colour-blind passes too.
+4. The components the current walk uses, in ALL states (default, hover, focus-visible, pressed, disabled, loading, error, empty), the rest when a walk needs them, from: buttons (primary, secondary, quiet), input, select, checkbox, switch, tabs, menu, dialog, sheet, toast, tooltip, table row, list item, skeleton, empty state.
+5. Data, when the walk shows any: a line, bar, area and table on large realistic data with the --data-* tokens and the highlight rule, direct labels, and designed empty, partial and loading chart states; shoot it with the colour-blind passes too.
 6. A real {{?HARDEST_SCREEN}} fragment built only from the parts above, and the signature moment on its own.
 Behaviour from {{PRIMITIVES_LIB}}; styling is ours. Zero raw colour, size or duration values in component files (1px hairlines excepted). Theme and reduced-motion toggles at the top.
 Before building, list any component or state the tokens cannot express yet, as token proposals, each with your pick; build what they don't touch, and the rest once I answer. When it is built, run the Screenshot Critique Loop on /specimen.
@@ -492,6 +492,6 @@ Ship bar: beats the 2-anchor on every criterion, and the 3-anchor on 2 (Distinct
 - [ ] Falsifiable principles in DESIGN.md §Principles, each traced to references and to §Taste
 - [ ] Three directions from anchors you assigned, each built in its own fresh session; divergence checked by `diverge-diff.sh` and a fresh critic
 - [ ] One base plus at most two grafts, each with a reason in DECISIONS.md; Saturation Check run
-- [ ] Tokens v1 locked (plus DTCG JSON for native); `/specimen` covers every state, both themes, data and reduced motion, and meets the §Rubric ship bar
+- [ ] Tokens v1 locked (plus DTCG JSON for native); `/specimen` covers every state of the components the walks use so far, both themes, any data they show and reduced motion, and meets the §Rubric ship bar
 - [ ] Audit clean, contrast included; `check-bans.sh` clean; signature moment profiled on a mid-tier phone
 - [ ] The screenshot, audit and ban commands are in RULES.md §Commands, and RULES.md §Look and feel points to DESIGN.md

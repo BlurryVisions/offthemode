@@ -16,7 +16,7 @@ This is not a phase. It is the lens applied before the rules are final and again
 
 Every decision carries its evidence: **observed** (you watched someone do it), **heard** (someone told you), or **hypothesis** (a guess, written down so it can be checked). Write a hypothesis as "I think X, because Y", then confirm it in the code, the docs or by asking a real person. Copy each hypothesis in the Person, Job or Moment rows into RISKS.md. Every later guide treats PRODUCT.md as fact, so a made-up person makes every later gate pass for the wrong reason.
 
-> **Rule:** Nothing is built on a hypothesis until it is confirmed.
+> **Rule:** Nothing is built on a hypothesis until it is confirmed, except your AI's pick on a choice you skipped or put off, built so it can be swapped.
 
 ### Each decision is also a technical constraint
 

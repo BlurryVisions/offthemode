@@ -1,6 +1,6 @@
 ## The daily loop
 
-Normal sessions stay free-form. You say what you want in plain words; the files in `.offthemode/` keep the standard and the memory, so you don't have to.
+You say what you want in plain words; the files in `.offthemode/` keep the standard and the memory, so you don't have to.
 
 ### A normal session
 

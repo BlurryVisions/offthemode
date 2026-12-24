@@ -110,7 +110,7 @@ This is not a phase. It is the lens applied before the rules are final and again
 
 Every decision carries its evidence: **observed** (you watched someone do it), **heard** (someone told you), or **hypothesis** (a guess, written down so it can be checked). Write a hypothesis as "I think X, because Y", then confirm it in the code, the docs or by asking a real person. Copy each hypothesis in the Person, Job or Moment rows into RISKS.md. Every later guide treats PRODUCT.md as fact, so a made-up person makes every later gate pass for the wrong reason.
 
-> **Rule:** Nothing is built on a hypothesis until it is confirmed.
+> **Rule:** Nothing is built on a hypothesis until it is confirmed, except your AI's pick on a choice you skipped or put off, built so it can be swapped.
 
 ### Each decision is also a technical constraint
 
@@ -307,7 +307,7 @@ Entries are numbered D-001, D-002 and so on, newest at the bottom. A superseded 
 
 | Field | What goes in |
 |---|---|
-| Title, date, status | Status is decided, hypothesis to confirm (nothing built on it yet), or superseded by D-### |
+| Title, date, status | Status is decided, hypothesis to confirm (nothing built on it yet, or only a pick that can be swapped), or superseded by D-### |
 | Context | What forced a decision |
 | Decision | What the project does |
 | Rejected | Each alternative, with why not |
@@ -344,7 +344,7 @@ Reply with:
 3. The plan in at most 7 bullets: the files you will touch, the guide you will open (RULES.md §Guides; its working rules are enough for a change inside what exists), and the DECISIONS.md entries and RULES.md lines that constrain it.
 4. How you will verify: the commands, and the screens at phone, tablet and wide widths.
 5. Your hypotheses ("I think X, because Y") and numbered questions, each with your recommended answer, or "no questions".
-Then follow RULES.md §How to work: with no questions, read back and start in this reply; otherwise build what no answer changes now, and my reply starts the rest. Nothing is built on a hypothesis until it is confirmed.
+Then follow RULES.md §How to work: with no questions, read back and start in this reply; otherwise build what no answer changes now, and my reply starts the rest. Nothing is built on a hypothesis until it is confirmed, except your pick on a choice I skipped or put off, built so it can be swapped.
 ```
 
 Your AI runs `revisit-state` by itself after a reply that changes files, settles a decision or gives one of your points its result; run it yourself before you start a fresh session to be sure. It saves where things stand, so the next session starts where this one stopped. In a tool where the commands aren't set up, paste it:
@@ -1113,8 +1113,8 @@ tokens.css is locked at v1. Build /specimen, one page rendering the whole visual
 1. Type: every scale step with its token, size, leading and tracking; a paragraph at measure; tabular vs proportional numerals; mono.
 2. Colour: every token as a swatch with its oklch value, its WCAG contrast ratio against bg, surface-1 and surface-2, and APCA Lc as a second opinion, light and dark side by side. If .offthemode/RULES.md §Budgets holds contrast keys, every ink/surface and on-accent/accent pair meets contrast_text (contrast_large at WCAG large sizes), and {{?AUDIT_CMD}} fails the run when one doesn't.
 3. Space, radii (with their concentric inner values), lines and elevation as rulers. Motion: every duration x easing and spring as a replayable demo beside its reduced-motion variant.
-4. Components in ALL states (default, hover, focus-visible, pressed, disabled, loading, error, empty): buttons (primary, secondary, quiet), input, select, checkbox, switch, tabs, menu, dialog, sheet, toast, tooltip, table row, list item, skeleton, empty state.
-5. Data: a line, bar, area and table on large realistic data with the --data-* tokens and the highlight rule, direct labels, and designed empty, partial and loading chart states; shoot it with the colour-blind passes too.
+4. The components the current walk uses, in ALL states (default, hover, focus-visible, pressed, disabled, loading, error, empty), the rest when a walk needs them, from: buttons (primary, secondary, quiet), input, select, checkbox, switch, tabs, menu, dialog, sheet, toast, tooltip, table row, list item, skeleton, empty state.
+5. Data, when the walk shows any: a line, bar, area and table on large realistic data with the --data-* tokens and the highlight rule, direct labels, and designed empty, partial and loading chart states; shoot it with the colour-blind passes too.
 6. A real {{?HARDEST_SCREEN}} fragment built only from the parts above, and the signature moment on its own.
 Behaviour from {{PRIMITIVES_LIB}}; styling is ours. Zero raw colour, size or duration values in component files (1px hairlines excepted). Theme and reduced-motion toggles at the top.
 Before building, list any component or state the tokens cannot express yet, as token proposals, each with your pick; build what they don't touch, and the rest once I answer. When it is built, run the Screenshot Critique Loop on /specimen.
@@ -1323,7 +1323,7 @@ Ship bar: beats the 2-anchor on every criterion, and the 3-anchor on 2 (Distinct
 - [ ] Falsifiable principles in DESIGN.md §Principles, each traced to references and to §Taste
 - [ ] Three directions from anchors you assigned, each built in its own fresh session; divergence checked by `diverge-diff.sh` and a fresh critic
 - [ ] One base plus at most two grafts, each with a reason in DECISIONS.md; Saturation Check run
-- [ ] Tokens v1 locked (plus DTCG JSON for native); `/specimen` covers every state, both themes, data and reduced motion, and meets the §Rubric ship bar
+- [ ] Tokens v1 locked (plus DTCG JSON for native); `/specimen` covers every state of the components the walks use so far, both themes, any data they show and reduced motion, and meets the §Rubric ship bar
 - [ ] Audit clean, contrast included; `check-bans.sh` clean; signature moment profiled on a mid-tier phone
 - [ ] The screenshot, audit and ban commands are in RULES.md §Commands, and RULES.md §Look and feel points to DESIGN.md
 
@@ -1565,7 +1565,7 @@ Errors {{TOOL}} · OTLP to {{BACKEND}} · /healthz, /readyz · uptime {{TOOL}} �
 <!-- offthemode:rules -->
 ### Working rules (for a change inside an existing product)
 - Any view a person would refresh, bookmark or share keeps its state in the URL. Back and reload return to the same place.
-- A new or changed screen covers every state in the ROUTES.md state inventory (first-run, empty, loading, partial, error, offline, no permission), each with one next action.
+- A new or changed screen covers every state its walk can reach, from the ROUTES.md state inventory (first-run, empty, loading, partial, error, offline, no permission), each with one next action.
 - Every tap gets visible feedback, inside feedback_ms when RULES.md §Budgets holds it.
 - Update ROUTES.md in the same change as the route, including whether it should be found; a route meant to be found keeps one canonical URL and its place in the sitemap (Always-On · Being Found).
 - Open the whole guide to add a primary destination, change how the product's places connect (the information architecture), or add a core journey.
@@ -1808,7 +1808,7 @@ Zero additions to L1 beyond a palette hint; every command reachable without a ke
 
 ## P6 · Core Build & Iteration
 
-> **Output:** vertical slices merged but switched off in production behind expiring flags, each closing a `.offthemode/CHECKLIST.md` item with its evidence; change requests numbered CR-### in commit messages and in any branch RULES.md §Shipping makes for them; screenshot baselines, shot on the seed, committed with the tests in `tests/baselines/`; evals gating every change to a model-driven core; refactor checkpoints and drift checks on a cadence; `.offthemode/STATE.md` kept current as the work happens, and decisions appended to `.offthemode/DECISIONS.md`.
+> **Output:** vertical slices merged behind expiring flags, switched on in production once they work, each closing a `.offthemode/CHECKLIST.md` item with its evidence; change requests numbered CR-### in commit messages and in any branch RULES.md §Shipping makes for them; screenshot baselines, shot on the seed, committed with the tests in `tests/baselines/`; evals gating every change to a model-driven core; refactor checkpoints and drift checks on a cadence; `.offthemode/STATE.md` kept current as the work happens, and decisions appended to `.offthemode/DECISIONS.md`.
 
 <!-- offthemode:rules -->
 ### Working rules (for a change inside an existing product)
@@ -1831,7 +1831,7 @@ Build vertical slices, not horizontal layers. Layers (all tables, then all endpo
 > **Pro move:** A feature flag is a switch that turns a feature on or off without a deploy. Flags are debt. Give each one an owner and an expiry date in one typed flags module, with a test that fails once the expiry passes. Mobile needs a remote flag source, because a shipped app binary can't be rolled back.
 
 ```prompt title="Vertical Slice"
-Vertical slice: {{SLICE_NAME}} (usually the next open item in .offthemode/CHECKLIST.md). Fence, the only files you may edit: {{FENCE}}. If I left the fence blank, propose one: the feature folder plus the files your plan names.
+Vertical slice: {{SLICE_NAME}} (usually what the walk's first broken step in .offthemode/STATE.md needs). Fence, the only files you may edit: {{FENCE}}. If I left the fence blank, propose one: the feature folder plus the files your plan names.
 Plan first. Show me the plan, then build it.
 Resolve these from the docs and show each with its source ("PERSON <- PRODUCT.md L7"): {{?PERSON}}, {{?JOB}} and {{?MOMENT_OF_VALUE}} (PRODUCT.md); {{?PRINCIPLE}} it serves (DESIGN.md or PRODUCT.md); {{?JOURNEY_STEP}} (ROUTES.md); {{?EDGE_CASES}} (the edge seed profile); {{?FLAG_NAME}} (the flags module's naming). Ask only about what the docs don't answer. Write any doubt as "I think X, because Y" and settle it in the code or docs, or put it in the round, before building on it.
 Restate the slice in 5 lines: person, job, moment of value, the single primary action, the principle. Then work in this order:
@@ -1839,9 +1839,9 @@ Restate the slice in 5 lines: person, job, moment of value, the single primary a
 2. Contract: request/response types and error codes. Show them before implementing.
 3. API: validation at the boundary; the authorization matrix enforced on the server.
 4. UI: design tokens only (no new colours, sizes, radii, shadows, easings, fonts); one primary action, marked data-primary so checks can count it; everything else progressively disclosed.
-5. States: every column of the ROUTES.md state inventory, copy per .offthemode/VOICE.md.
+5. States: every state in the ROUTES.md state inventory that the walk can reach, copy per .offthemode/VOICE.md.
 6. Tests: failing logic tests first, then one end-to-end happy path, one abuse path (wrong user, malformed input, replay), and an end-to-end test of the journey step.
-7. Entry points behind the flag, off in production.
+7. Entry points behind the flag: off in production while the slice is unfinished, on once it works, so the walk runs on the real product.
 8. Verify: every check in RULES.md §Commands passes, the slice actually ran, and you looked at its screens at each of screenshot_sizes (RULES.md §Budgets). Name the CHECKLIST.md item it closes (revisit-checklist records the evidence and the verified mark) and tell me what you did.
 List every new visible action and why it can't be inferred or defaulted. Touch only the fence; if you need more, stop and explain.
 ```
@@ -3247,7 +3247,7 @@ A guide adds one of these to `.offthemode/` only when its work needs it. Setup c
 
 Code a guide calls for, such as design tokens, scripts and tests, is ordinary project code: it lives where code belongs and is written like any other change. Screenshots go to `shots/`, which stays out of git.
 
-Say "set up off the mode" again on a project that is already set up and you get its status: where things stand, and what's next on the checklist.
+Say "set up off the mode" again on a project that is already set up and you get its status: where things stand, and the walk's first broken step, which is next.
 
 To read the folder without opening each file, type `/view-project` or say "view the project": it opens the checklist, the plan, the plain summary, the decisions, where things stand and the last reassess as one page in your browser, and writes nothing in the project. Or open the view at https://offthemode.vercel.app/view and pick the `.offthemode` folder; Chrome remembers it for next time. Either way the files are read on your machine and nothing is uploaded. Setup, `revisit-checklist`, `reassess` and `revisit-glossary` end with both:
 
@@ -3280,7 +3280,7 @@ Code that was written along the way, such as tokens, scripts and tests, is ordin
 
 ## The daily loop
 
-Normal sessions stay free-form. You say what you want in plain words; the files in `.offthemode/` keep the standard and the memory, so you don't have to.
+You say what you want in plain words; the files in `.offthemode/` keep the standard and the memory, so you don't have to.
 
 ### A normal session
 

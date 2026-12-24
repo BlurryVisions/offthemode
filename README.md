@@ -29,7 +29,7 @@ Then, whenever you want:
 | `/revisit-comments [path]` | Cleans up code comments | Comments only |
 | `/revisit-glossary` | Refreshes a plain-words summary anyone can understand | The summary |
 
-Your normal coding sessions stay free. Nothing forces the checklist on you.
+Ask for anything, any time, and it comes first. Then your AI goes on with the first step of the main job that doesn't work yet.
 
 See it as a page: /view-project, or https://offthemode.vercel.app/view (open the .offthemode folder; nothing is uploaded).
 

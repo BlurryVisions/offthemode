@@ -1,6 +1,6 @@
 ## P6 · Core Build & Iteration
 
-> **Output:** vertical slices merged but switched off in production behind expiring flags, each closing a `.offthemode/CHECKLIST.md` item with its evidence; change requests numbered CR-### in commit messages and in any branch RULES.md §Shipping makes for them; screenshot baselines, shot on the seed, committed with the tests in `tests/baselines/`; evals gating every change to a model-driven core; refactor checkpoints and drift checks on a cadence; `.offthemode/STATE.md` kept current as the work happens, and decisions appended to `.offthemode/DECISIONS.md`.
+> **Output:** vertical slices merged behind expiring flags, switched on in production once they work, each closing a `.offthemode/CHECKLIST.md` item with its evidence; change requests numbered CR-### in commit messages and in any branch RULES.md §Shipping makes for them; screenshot baselines, shot on the seed, committed with the tests in `tests/baselines/`; evals gating every change to a model-driven core; refactor checkpoints and drift checks on a cadence; `.offthemode/STATE.md` kept current as the work happens, and decisions appended to `.offthemode/DECISIONS.md`.
 
 <!-- offthemode:rules -->
 ### Working rules (for a change inside an existing product)
@@ -23,7 +23,7 @@ Build vertical slices, not horizontal layers. Layers (all tables, then all endpo
 > **Pro move:** A feature flag is a switch that turns a feature on or off without a deploy. Flags are debt. Give each one an owner and an expiry date in one typed flags module, with a test that fails once the expiry passes. Mobile needs a remote flag source, because a shipped app binary can't be rolled back.
 
 ```prompt title="Vertical Slice"
-Vertical slice: {{SLICE_NAME}} (usually the next open item in .offthemode/CHECKLIST.md). Fence, the only files you may edit: {{FENCE}}. If I left the fence blank, propose one: the feature folder plus the files your plan names.
+Vertical slice: {{SLICE_NAME}} (usually what the walk's first broken step in .offthemode/STATE.md needs). Fence, the only files you may edit: {{FENCE}}. If I left the fence blank, propose one: the feature folder plus the files your plan names.
 Plan first. Show me the plan, then build it.
 Resolve these from the docs and show each with its source ("PERSON <- PRODUCT.md L7"): {{?PERSON}}, {{?JOB}} and {{?MOMENT_OF_VALUE}} (PRODUCT.md); {{?PRINCIPLE}} it serves (DESIGN.md or PRODUCT.md); {{?JOURNEY_STEP}} (ROUTES.md); {{?EDGE_CASES}} (the edge seed profile); {{?FLAG_NAME}} (the flags module's naming). Ask only about what the docs don't answer. Write any doubt as "I think X, because Y" and settle it in the code or docs, or put it in the round, before building on it.
 Restate the slice in 5 lines: person, job, moment of value, the single primary action, the principle. Then work in this order:
@@ -31,9 +31,9 @@ Restate the slice in 5 lines: person, job, moment of value, the single primary a
 2. Contract: request/response types and error codes. Show them before implementing.
 3. API: validation at the boundary; the authorization matrix enforced on the server.
 4. UI: design tokens only (no new colours, sizes, radii, shadows, easings, fonts); one primary action, marked data-primary so checks can count it; everything else progressively disclosed.
-5. States: every column of the ROUTES.md state inventory, copy per .offthemode/VOICE.md.
+5. States: every state in the ROUTES.md state inventory that the walk can reach, copy per .offthemode/VOICE.md.
 6. Tests: failing logic tests first, then one end-to-end happy path, one abuse path (wrong user, malformed input, replay), and an end-to-end test of the journey step.
-7. Entry points behind the flag, off in production.
+7. Entry points behind the flag: off in production while the slice is unfinished, on once it works, so the walk runs on the real product.
 8. Verify: every check in RULES.md §Commands passes, the slice actually ran, and you looked at its screens at each of screenshot_sizes (RULES.md §Budgets). Name the CHECKLIST.md item it closes (revisit-checklist records the evidence and the verified mark) and tell me what you did.
 List every new visible action and why it can't be inferred or defaulted. Touch only the fence; if you need more, stop and explain.
 ```

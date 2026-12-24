@@ -105,7 +105,7 @@ export default function Home() {
                   <li>Add Off the Mode to your AI tool.</li>
                   <li>In your project, say <span className="inline">set up off the mode</span>.</li>
                   <li>It interviews you about your vision and your core concept.</li>
-                  <li>You get a plan, and a checklist of the core split into pieces you build one after another.</li>
+                  <li>You get a plan, and a checklist with the detail. Building starts from your product&apos;s main job, step by step.</li>
                 </ol>
                 <p className="win"><b>First win</b>A clear plan, in about ten minutes.</p>
               </div>
@@ -130,7 +130,8 @@ export default function Home() {
               <h2 className="title" id="order">One order, every project</h2>
             </div>
             <p className="intro">
-              Phases overlap, and your sessions stay free: you code the way you always do. The rules hold the
+              Phases overlap: ask for anything, any time, and your AI then goes on with the first step of the main
+              job that doesn&apos;t work yet. The rules hold the
               standard in every session, and the revisit commands keep things honest whenever you ask.
             </p>
             <ol className="order">

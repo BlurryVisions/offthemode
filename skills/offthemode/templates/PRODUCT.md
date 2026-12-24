@@ -1,5 +1,5 @@
 PRODUCT · {{?PROJECT_NAME}} · {{draft, or confirmed once the user has read and confirmed it}} · reviewed {{?DATE}}
-The vision and the core concept. Read it before any product or UX decision. Every claim carries its evidence: observed (seen people do it), heard (people said it), or hypothesis (a guess, written down for clarity and confirmed before anything is built on it). Nothing is marked "assumed": a guess stays a hypothesis until it is confirmed.
+The vision and the core concept. Read it before any product or UX decision. Every claim carries its evidence: observed (seen people do it), heard (people said it), or hypothesis (a guess, written down for clarity and confirmed before anything is built on it, except the AI's pick on a choice the owner skipped or put off, built so it can be swapped). Nothing is marked "assumed": a guess stays a hypothesis until it is confirmed.
 
 ## Name
 {{NAME}} · why it fits: {{what it evokes, in a phrase}} · checked: {{domain, handles, app stores, trademark search, how it sounds aloud in the languages you serve}} · {{confirmed or hypothesis}}

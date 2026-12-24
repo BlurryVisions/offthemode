@@ -782,7 +782,7 @@ function stateHTML(d, ctx) {
   if (fileGap(ctx, f.file)) return open + gapRow(ctx, f) + "</section>";
   const now = stateSection(d, /^Now/);
   const pointer = ctx.next.length ? `Keyed notes ${ctx.next.map((_, i) => `<a href="#next-${i + 1}">${i + 1}</a>`).join(", ")} in the title block, also tagged on the board where they land.` : "No next steps written yet.";
-  const groups = (st.sections || []).filter((s) => !/^Now|^Next|^The walk/.test(s.title)).map((g) => {
+  const groups = (st.sections || []).filter((s) => !/^Now|^Next/.test(s.title) && !(st.walk && /^The walk/i.test(s.title))).map((g) => {
     const t = splitTitle(g.title), items = sectionItems(g);
     return `<div class="lr"><div class="l"><h3>${esc(t.t)}</h3>${t.sub ? `<span class="sub">${esc(t.sub)}</span>` : ""}</div><div class="r">` +
       (items.length ? `<ol class="notes">${items.map((x) => `<li><span>${lead(x)}</span></li>`).join("")}</ol>` : '<p class="pointer">Nothing here.</p>') + "</div></div>";
