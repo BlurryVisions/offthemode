@@ -26,7 +26,7 @@ Build vertical slices, not horizontal layers. Layers (all tables, then all endpo
 Vertical slice: {{SLICE_NAME}} (usually what the walk's first broken step in .offthemode/STATE.md needs). Fence, the only files you may edit: {{FENCE}}. If I left the fence blank, propose one: the feature folder plus the files your plan names.
 Plan first. Show me the plan, then build it.
 Resolve these from the docs and show each with its source ("PERSON <- PRODUCT.md L7"): {{?PERSON}}, {{?JOB}} and {{?MOMENT_OF_VALUE}} (PRODUCT.md); {{?PRINCIPLE}} it serves (DESIGN.md or PRODUCT.md); {{?JOURNEY_STEP}} (ROUTES.md); {{?EDGE_CASES}} (the edge seed profile); {{?FLAG_NAME}} (the flags module's naming). Ask only about what the docs don't answer. Write any doubt as "I think X, because Y" and settle it in the code or docs, or put it in the round, before building on it.
-Restate the slice in 5 lines: person, job, moment of value, the single primary action, the principle. Then work in this order:
+Restate the slice in 5 lines: person, job, moment of value, the single primary action, the principle. Then get what the person touches running first and use it by hand (RULES.md §How to work). The slice is whole when it has all of these:
 1. Data: migration plus seed rows covering empty, max length, unicode, a soft-deleted owner and the edge cases.
 2. Contract: request/response types and error codes. Show them before implementing.
 3. API: validation at the boundary; the authorization matrix enforced on the server.

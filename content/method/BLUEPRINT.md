@@ -10,7 +10,7 @@ In templates, `{{NAME}}` is something only you can answer, and `{{?NAME}}` is so
 
 ## The Pipeline
 
-The method runs in one order: the product lens, rules, plan, look and feel, backend, navigation, the core, security, ship. Building does not wait for each phase to finish: the walk decides (Living Checklist). The product's main job, written as the steps a person does, runs start to finish early and thin, and each phase is done only as far as the current walk needs. Each phase has its own guide, and each one leaves something behind in `.offthemode/` or in the code.
+The method runs in one order: the product lens, rules, plan, look and feel, backend, navigation, the core, security, ship. Building does not wait for each phase to finish: the walk decides (Living Checklist). The product's main job, written as the moments a person lives through, runs start to finish early and thin, and each phase is done only as far as the current walk needs. Each phase has its own guide, and each one leaves something behind in `.offthemode/` or in the code.
 
 | Phase | Purpose | Output |
 |---|---|---|
@@ -223,7 +223,7 @@ These are also the parts most often missing.
 1. **Opinions with reasons.** "No raw hex colors, because the design system must stay editable in one place" also stops raw spacing values, because your AI can apply the reason to cases the rule never named. A rule without a reason is followed only where it literally applies.
 2. **Bans paired with what to do instead.** A bare ban leaves your AI with the next most likely option, which is often the same mistake in a new form. Write the replacement next to the ban.
 3. **A doubt policy that never builds on a guess, and asks to decide, never to start.** Your AI writes every doubt as a hypothesis ("I think X, because Y") and settles it in the code, the docs or by asking before anything rests on it. It asks only what you alone can settle or do (your words, your taste, a product call) and the one-way doors no undo takes back (lost data, money, messages to other people, a first publish): one numbered round, each with why and its pick, so you can reply "1 ok, 2 b, 3 yours". Meanwhile it builds what no answer changes. Your reply, in any words, is the consent: it reads back in up to three lines what it will build, writes "Any doubt, say it; I'm starting." and starts in that reply. It never asks whether to start, commit or push; a reply that changed files ends with its work committed, and pushed as §Shipping says. The reason: every needless stop teaches you to answer without reading.
-4. **A definition of done that includes seeing the result.** Checks pass, the thing actually ran, screens were looked at on phone, tablet and wide widths, and there are no new console errors. "Should work" is not done.
+4. **A definition of done that includes seeing the result.** Checks pass, your AI used it as the person it is for, screens were looked at on phone, tablet and wide widths, and there are no new console errors. "Should work" is not done.
 
 #### Code standards, each with its reason
 
@@ -710,8 +710,8 @@ A big build fails in one common way: every part gets built well, one after anoth
 - **Thin first, then deep.** The whole walk runs once before any step is deepened. Thin means fewer cases, never a rough screen. The one thing that could sink it is tried before that, only until the question is answered.
 - **Your asks come first, and the walk goes on.** Anything you ask for is done and shown first. Then, in the same reply, your AI goes back to the first broken step, so a week of small changes can't leave the main job unbuilt.
 - **What waits on you doesn't stop it.** A thing you will explain later is built on your AI's pick where it can be swapped. Only one-way doors wait.
-- **Built by using it.** An AI that checks its work against its own plan finds only what it planned. So it gets the thing running first, uses it one action at a time, and says from the screen alone what the person now believes. Whatever isn't true or isn't told is its next change. It then uses it as the people least like the one it pictured. Where it served them worst, it builds a second answer, uses both and keeps the better one.
-- **Finished means a fresh pair of eyes did it.** When a step first works, a helper that didn't build it tries it, told only who comes and what they want. The last step's helper does the whole walk. What misled them is reworked, and you get it. Your next message starts the next walk, drawn from what this one taught, and the finished walks run again with it.
+- **Built by using it.** An AI that checks its work against its own plan finds only what it planned. So it gets the thing running first, on a copy of your data, uses it one action at a time, and says from the screen alone what the person now believes. Whatever isn't true or isn't told is its next change. It then uses it as the people least like the one it pictured. Where something new served them badly, it builds a second answer, uses both and keeps the better one.
+- **Finished means a fresh pair of eyes did it.** When the walk runs whole, a helper that didn't build it does all of it, told only who comes and what they want. What misled it is reworked, and you get it. Your next message starts the next walk, drawn from what this one taught, and the finished walks run again with it.
 
 A walk is not only for screens. For a data pipeline it is one source, one day, one number that matches one you already trust. For a marketplace it is one real seller, one buyer and one sale. For a rebuild it is one job moved over, with the old product still there.
 
@@ -1835,7 +1835,7 @@ Build vertical slices, not horizontal layers. Layers (all tables, then all endpo
 Vertical slice: {{SLICE_NAME}} (usually what the walk's first broken step in .offthemode/STATE.md needs). Fence, the only files you may edit: {{FENCE}}. If I left the fence blank, propose one: the feature folder plus the files your plan names.
 Plan first. Show me the plan, then build it.
 Resolve these from the docs and show each with its source ("PERSON <- PRODUCT.md L7"): {{?PERSON}}, {{?JOB}} and {{?MOMENT_OF_VALUE}} (PRODUCT.md); {{?PRINCIPLE}} it serves (DESIGN.md or PRODUCT.md); {{?JOURNEY_STEP}} (ROUTES.md); {{?EDGE_CASES}} (the edge seed profile); {{?FLAG_NAME}} (the flags module's naming). Ask only about what the docs don't answer. Write any doubt as "I think X, because Y" and settle it in the code or docs, or put it in the round, before building on it.
-Restate the slice in 5 lines: person, job, moment of value, the single primary action, the principle. Then work in this order:
+Restate the slice in 5 lines: person, job, moment of value, the single primary action, the principle. Then get what the person touches running first and use it by hand (RULES.md §How to work). The slice is whole when it has all of these:
 1. Data: migration plus seed rows covering empty, max length, unicode, a soft-deleted owner and the edge cases.
 2. Contract: request/response types and error codes. Show them before implementing.
 3. API: validation at the boundary; the authorization matrix enforced on the server.
@@ -2812,7 +2812,7 @@ This is real use, not a controlled test. The counts are small, they come from di
 
 An agent knows only its brief. In the project with the most complaints, 2 of 3 reviewers and more than half the builders got no run of 8 words from the message that started the work (43% and 42% across all five projects). In the three projects that use Off the Mode, 84 complaints were traced: 43 were built on a guess nobody checked, 21 dropped a point the owner had already made, and 2 were plain coding mistakes. A reviewer who is never told what was asked can only hold the code against itself.
 
-So every brief holds every point that still stands under its task's item in CHECKLIST.md, the ones from earlier messages too, word for word (RULES.md §Efficiency), each with its check. The scout's brief carries them, each builder's note passes them on, and a reviewer checks the result against the points first, on the real thing, then reads the code.
+So every brief, except the one of the fresh helper who tries a step, holds every point that still stands under its task's item in CHECKLIST.md, the ones from earlier messages too, word for word (RULES.md §Efficiency), each with its check. The scout's brief carries them, each builder's note passes them on, and a reviewer checks the result against the points first, on the real thing, then reads the code.
 
 ### A model for each job
 
@@ -3290,7 +3290,7 @@ You say what you want in plain words; the files in `.offthemode/` keep the stand
 3. **It opens the guide.** RULES.md §Guides maps each kind of work to a guide; your AI opens the matching one before planning, once per session. For a change inside what exists, the guide's working rules are enough.
 4. **It asks to decide, never to start.** It says what it understood, what it will change and what it isn't sure of, as hypotheses ("I think X, because Y"), and settles each one in the code or docs, or in one numbered round of questions: only what you alone can settle, each with why and its pick. Meanwhile it builds what no answer changes, and your reply, in any words, starts the rest. One-way doors (lost data, money, messages to other people, a first publish) need your yes. Before it changes anything else, it writes your points, what you said must be true, under the work's checklist item, each with how it will be checked.
 5. **It does your ask, then goes on with the walk.** Your ask is finished and shown first. Then your AI builds the first step of the walk that doesn't work yet, and the one after it, until the main job runs start to finish or only you can move it.
-6. **It verifies before it says done.** The checks pass, the thing actually ran, and screens were looked at on phone, tablet and wide widths. It says done point by point, with the check that ran and what it showed; a point only you can judge is handed to you with where to look.
+6. **It verifies before it says done.** The checks pass, your AI used it as the person it is for, and screens were looked at on phone, tablet and wide widths. It says done point by point, with the check that ran and what it showed; a point only you can judge is handed to you with where to look.
 7. **It records the work.** Each point gets its result, STATE.md is updated with where things stand, decisions go to DECISIONS.md, your AI names the checklist item the work closes (revisit-checklist records the evidence and the verified mark), and a correction about how to work that you had to make twice becomes a proposed line in RULES.md §Project specifics, added on your yes.
 8. **Review in a fresh session** when the change matters: a second AI session asked to review, with no memory of building it.
 

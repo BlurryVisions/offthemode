@@ -1,6 +1,6 @@
 ## The Pipeline
 
-The method runs in one order: the product lens, rules, plan, look and feel, backend, navigation, the core, security, ship. Building does not wait for each phase to finish: the walk decides (Living Checklist). The product's main job, written as the steps a person does, runs start to finish early and thin, and each phase is done only as far as the current walk needs. Each phase has its own guide, and each one leaves something behind in `.offthemode/` or in the code.
+The method runs in one order: the product lens, rules, plan, look and feel, backend, navigation, the core, security, ship. Building does not wait for each phase to finish: the walk decides (Living Checklist). The product's main job, written as the moments a person lives through, runs start to finish early and thin, and each phase is done only as far as the current walk needs. Each phase has its own guide, and each one leaves something behind in `.offthemode/` or in the code.
 
 | Phase | Purpose | Output |
 |---|---|---|
