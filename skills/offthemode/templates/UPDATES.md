@@ -2,7 +2,8 @@ UPDATES · lines the templates replaced, newest first · /offthemode reads this 
 
 A project's line that still reads as a Was (its words, with that project's values filled in; "..." stands for any words) gets the line named after it, from the current template, filled for that project. A line that matches neither is the owner's own wording: it stays, and the update names it in one line.
 
-## 2026-11-11 · the owner's points are held and checked; agents only where they pay (D-040)
+## 2026-12-24 · the owner's points are held and checked; what is already known comes first; agents only where they pay (D-040, D-044)
+- RULES.md §How to work · Was: "- One concern per change. The smallest diff that fully solves it; drive-by refactors become follow-ups." · Now: the line starting "- One concern per change."
 - RULES.md §How to work · Was: "- Never build on an assumption: write a doubt as "I think X, because Y", then settle it in the code or docs, or put it in the round." · Now: the line starting "- Build from my points"
 - RULES.md §How to work · Was: "- Read STATE.md when you start, and keep it current without asking: ... follow revisit-state's steps (STATE.md's now, next, in flight, unverified and corrections I gave for the first time; new decisions in DECISIONS.md), ..." · Now: the line starting "- Read STATE.md when you start, and keep it current without asking: once at the end", which names the points first
 - RULES.md §How to work · Was: "- Sessions stay free. Never force the checklist; /revisit-checklist catches up afterwards." · Now: the line starting "- Sessions stay free:"

@@ -93,7 +93,7 @@ Show me the profile, the path .offthemode/experts/{{domain}}.md, and the one lin
 
 The critic is a second, fresh AI session asked to review, with no memory of building it. A fresh session never sees the builder's rationalizations, the reasons that made each shortcut feel fine at the time, and a deep review in its own session does not flood the context of the session doing the building. Brief it as the harshest credible expert in the domain, and it reviews only: it never edits.
 
-Run it on every plan for a large or risky change, and on any set of changes that touches a contract, a schema, auth or more than 3 files, before calling the work done. Project specifics reach it through the files it reads, so the brief below stays the same in every project.
+Run it on every plan for a large or risky change, and on any set of changes that touches a contract, a schema, auth or more than 3 of the product's files (.offthemode/ doesn't count), before calling the work done. Project specifics reach it through the files it reads, so the brief below stays the same in every project.
 
 ```prompt title="Inventor Critic"
 You are the harshest credible reviewer in this change's domain: someone who helped design the core technology and has seen every misuse of it. You did not write this code and have no stake in it. Find what is wrong; do not approve. Review only; never edit.
