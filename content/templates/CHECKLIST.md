@@ -1,7 +1,7 @@
 # Checklist · {{?PROJECT_NAME}}
 Last revisit: {{?DATE}} · Verified {{?V}}/{{?TOTAL}}
 
-A map, not a gate. Fragments are listed in build order and Foundation items are placed by phase: keep to that order when you can. When you work in another order, /revisit-checklist catches up and updates this file.
+The detail behind the walk in STATE.md: the walk decides what is built next, never the order of this list. Items are written only for what the current walk needs; a later fragment is its name and its line for the person until a walk reaches it.
 Marks: [ ] todo · [~] in progress · [x] built, not proven · [v] verified, evidence cited · [-] dropped, reason kept
 Points: under an item, one indented line for each thing the owner said must be true, in their words: `  - date "their words" · check: how · what it showed, open, or replaced`, and one `  - known:` line for what was already settled, tried or built on it, and where. They are written before the work starts, and the save records what each check showed. A point handed to the owner stays open until they answer; one the owner gives up for a newer point is marked replaced; a point goes only when the owner takes it back.
 Verify: early = can be proven on its own · on completion = only an end-to-end run proves it
@@ -17,17 +17,16 @@ Verify: early = can be proven on its own · on completion = only an end-to-end r
 For the person: {{?what they can now do, in their words}}
 - [ ] F1.1 {{?capability}} · done when: {{?a test by name, a number against a key in RULES.md §Budgets, a rule check's line (broke 0, judged N of N), a named state you can screenshot on real data, or an end-to-end run with real inputs}} · guide: {{?the RULES.md §Guides entry that applies, or none}} · evidence:
 - [ ] F1.2 {{?capability}} · done when: {{?...}} · guide: {{?...}} · evidence:
-- [ ] F1.Q Quality bars met for F1 · evidence:
 
-## Foundation (keep only what this product needs; each goes in its phase: B1 first, B2 to B4 before the fragments that depend on them, B5 and B6 before launch)
+## Foundation (keep only what this product needs; B1 first, B2 with the first walk, B3 and B4 grow with each walk's screens, B5 and B6 before launch)
 - [ ] B1 Rules and memory in place: .offthemode/RULES.md and STATE.md filled · done when: a fresh session can say what the project is and what's next · guide: p0-constitution · evidence:
 - [ ] B2 Ready to host: deploy target decided, config checked at startup, forward-only migrations · done when: a preview deploy starts and serves the core journey · guide: p4-backend-infra · evidence:
-- [ ] B3 (UI) Visual language locked: design tokens and a page showing every component state · done when: that page passes the audit in light and dark · guide: p3-visual-language · evidence:
-- [ ] B4 (UI) Every screen and state exists · done when: every flow can be walked with no dead ends · guide: p5-navigation-flows · evidence:
+- [ ] B3 (UI) Visual language locked: design tokens, settled on the walk's real screens · done when: those screens pass the audit in light and dark · guide: p3-visual-language · evidence:
+- [ ] B4 (UI) No dead ends: each walk's screens handle every state it can reach · done when: the walk can be left and picked up at any step · guide: p5-navigation-flows · evidence:
 - [ ] B5 Security audit before launch: the P7 audit run on the finished core, each accepted finding fixed with a regression test · done when: the audit reports no open high-severity finding · guide: p7-security-hardening · evidence:
 - [ ] B6 Launch: the P8 launch checklist passed and the runbook written · done when: every launch checklist item is a pass with evidence, or not needed with its reason · guide: p8-ship-operate · evidence:
 
-## Quality bars (each fragment's .Q item checks these; numbers are keys in RULES.md §Budgets, commands in RULES.md §Commands)
+## Quality bars (checked once a walk runs whole, on what that walk uses; numbers are keys in RULES.md §Budgets, commands in RULES.md §Commands)
 Delete a bar only with a one-line reason. (UI), (server) and (native) bars go when the product has no UI, no server or no native app.
 Correctness
 - The core journey passes end to end with real inputs · end-to-end command

@@ -34,7 +34,7 @@ const ORDER = [
   ["Look and feel", "If there's a UI: references, a color and type system, nothing average"],
   ["Backend and hosting", "Strong from the first commit, ready to go live"],
   ["Navigation", "Every screen and every state, walkable end to end"],
-  ["The core", "Built fragment by fragment, each one proven"],
+  ["The core", "The main job works start to finish first, then gets deeper"],
   ["Security", "Rules from day one, a full audit before launch"],
   ["Ship", "Launch, watch, learn, improve the setup itself"],
 ] as const;
@@ -194,7 +194,7 @@ export default function Home() {
             <div className="promises">
               <div className="promise">
                 <h3>Never slows you down</h3>
-                <p>Your sessions stay free-form. Nothing forces the checklist on you; the revisits catch up when you ask, and your AI keeps where things stand saved as it works. The one exception is yours to turn on: in Claude Code, the stop check runs your own checks when your AI stops after changing files, and you wait while they run.</p>
+                <p>Ask for anything, any time, and it comes first. Then your AI goes on with whatever the product still can't do, and keeps where things stand saved as it works. The one exception is yours to turn on: in Claude Code, the stop check runs your own checks when your AI stops after changing files, and you wait while they run.</p>
               </div>
               <div className="promise">
                 <h3>One folder, plus one line</h3>

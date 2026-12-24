@@ -10,7 +10,7 @@ In templates, `{{NAME}}` is something only you can answer, and `{{?NAME}}` is so
 
 ## The Pipeline
 
-The method runs in one order: the product lens, rules, plan, look and feel, backend, navigation, the core built in fragments, security, ship. Each phase has its own guide, and each one leaves something behind in `.offthemode/` or in the code.
+The method runs in one order: the product lens, rules, plan, look and feel, backend, navigation, the core, security, ship. Building does not wait for each phase to finish: the walk decides (Living Checklist). The product's main job, written as the steps a person does, runs start to finish early and thin, and each phase is done only as far as the current walk needs. Each phase has its own guide, and each one leaves something behind in `.offthemode/` or in the code.
 
 | Phase | Purpose | Output |
 |---|---|---|
@@ -18,7 +18,7 @@ The method runs in one order: the product lens, rules, plan, look and feel, back
 | P0 · Constitution | Standing rules and memory that make every prompt stronger | RULES.md, STATE.md, DECISIONS.md, loaded by your tool at every session start |
 | Expertise Injection | Load the judgment of the people who invented the tools, not a job title | Expert judgment written into RULES.md; reviews by a second, fresh AI session |
 | P1 · Vision & Skeleton | A vision precise enough that two AI tools would build the same product | PRODUCT.md, SKELETON.md |
-| Living Checklist | The plan as core fragments with provable done-whens: work free-form, revisit the list any time | CHECKLIST.md, `revisit-checklist` |
+| Living Checklist | The plan as a walk: the main job as the steps a person does, whose first broken step is always the next work; the core's fragments hold the detail | The walk in STATE.md; CHECKLIST.md, `revisit-checklist` |
 | P2 · Core Spike | Optional: prove a fragment marked "Verify: early" before building on it, when it can be proven on its own | A verdict with numbers, the core contract, a feel test with 3 people |
 | P3 · Visual Language | A real point of view, not the average's, locked in as code | PRODUCT.md §Feeling, DESIGN.md, design tokens, a specimen page, audits |
 | P4 · Backend & Infra | Boring, strong and ready to host from the first commit | Schema, API contract or sync engine, environments; choices in DECISIONS.md |
@@ -170,7 +170,7 @@ Show the new path, the new totals and each cut's technical consequences. Once I 
 - Before deciding anything, search DECISIONS.md, so a settled choice is not argued again.
 - A correction about what the product does or shows is a point: write it the first time, in the user's words, under the piece's item in CHECKLIST.md, with its check, before any other change (RULES.md §How to work); the save records what the check showed. Where RULES.md has no line starting "- Build from my points", the project was set up before the points: the correction goes in STATE.md §Corrections seen once like any other, until the offthemode command updates the project.
 - A correction about how the work is done, given once, goes in STATE.md §Corrections seen once, with the date. Given a second time, propose one line for RULES.md §Project specifics with its reason, and add it on the user's yes.
-- Keep STATE.md current without asking: once at the end of any reply that modifies project files, concludes a decision or gives a point its result, after its last edit, follow revisit-state's steps (present tense, no history, never the same line twice) and append any new decision to DECISIONS.md. While an Off the Mode command runs, it touches only what the command names, and STATE.md catches up after it. An agent another session started leaves .offthemode/ alone. The user can also type revisit-state.
+- Keep STATE.md current without asking: as each walk step starts working, and once at the end of any reply that modifies project files, concludes a decision or gives a point its result, after its last edit, follow revisit-state's steps (present tense, no history, never the same line twice) and append any new decision to DECISIONS.md. While an Off the Mode command runs, it touches only what the command names, and STATE.md catches up after it. An agent another session started leaves .offthemode/ alone. The user can also type revisit-state.
 - Open the whole guide to set up or redo the rules, wire the auto-load, or prune RULES.md.
 <!-- /offthemode:rules -->
 
@@ -287,14 +287,15 @@ When you connect through the MCP link, the server also repeats the instruction t
 
 Your AI has no memory between sessions, so the project is its memory. Chat history is not storage. Start a fresh session between unrelated tasks (/clear in Claude Code), and let the files carry what matters.
 
-- STATE.md is rewritten, not added to: once at the end of any reply that changes files, settles a decision or gives one of your points its result, after its last edit, your AI runs `revisit-state` by itself (after any other command has finished) and, when it changed STATE.md or DECISIONS.md, says so in one line, and you can type it whenever you want, for example before a fresh session. Each thing has one line, so running it again never adds anything twice. The next session needs the present, not a diary.
+- STATE.md is rewritten, not added to: as each walk step starts working, and once at the end of any reply that changes files, settles a decision or gives one of your points its result, after its last edit, your AI runs `revisit-state` by itself (after any other command has finished) and, when it changed STATE.md or DECISIONS.md, says so in one line, and you can type it whenever you want, for example before a fresh session. Each thing has one line, so running it again never adds anything twice. The next session needs the present, not a diary.
 - DECISIONS.md is appended to, never rewritten. It is the record of why, so no later session argues a settled choice again or quietly reverses it.
 
 #### A STATE.md that works
 
 The STATE.md template (from get_template or the skill's templates/ folder) sets the sections. What makes it work:
 
-- Under 40 lines, present tense, no history.
+- The walk first: the main job step by step, each marked by its last run, so the first thing a session sees is what the product can't do yet.
+- Under 40 lines and 4,000 characters, present tense, no history.
 - A fresh session with no chat context can start the first next step from this file alone, so it names the files, the commands and the done-check.
 - Work that was claimed but not verified is listed as unverified. The next session trusts this file, so it must not flatter.
 - It says what is waiting on you, what is known broken and what must not be touched, each with the reason.
@@ -375,7 +376,7 @@ A correction about the product itself is not a rule about how to work. It is a p
 
 ### Prune the rules
 
-Rules rot silently. A rule about a library you already removed still takes attention, and it can pull your AI back toward the old pattern. Prune whenever a checklist fragment is completed, and whenever a rule gets in the way.
+Rules rot silently. A rule about a library you already removed still takes attention, and it can pull your AI back toward the old pattern. Prune whenever a walk runs whole, and whenever a rule gets in the way.
 
 - [ ] Every line passes "would the AI do the wrong thing without this?"
 - [ ] Every rule has a reason, every ban a replacement, and no two rules conflict
@@ -702,9 +703,18 @@ Show the RISKS.md rows you would add, mark the ones needing a P2 spike, and list
 
 ## Living Checklist
 
-> **Output:** `.offthemode/CHECKLIST.md`: the core concept split into fragments, each item with a provable done-when, kept true by `revisit-checklist`, with your points kept in it by your AI and the save.
+> **Output:** the walk at the top of `.offthemode/STATE.md`, and `.offthemode/CHECKLIST.md`: the core concept split into fragments, each item with a provable done-when, kept true by `revisit-checklist`, with your points kept in it by your AI and the save.
 
-Your core concept lives in PRODUCT.md §Core concept, written during P1. The checklist breaks it into **fragments**: the separate pieces of the core, finished one after another. Each fragment has a few items, and each item says how you will know it is done. The file is a map, not a gate: fragments are listed in build order (what others depend on first, then the one nearest the moment of value), and you can still work on anything in any order. Sessions stay free-form and nothing has to be ticked by hand while you work, because `revisit-checklist` catches up afterwards by reading what changed in git. One thing is kept as you work: each piece's points, what you said must be true, in your words. Your AI writes them under the piece's item before it changes anything else, each with how it will be checked. It answers them one by one when it says done, and the save (`revisit-state`) records what each check showed. A point only you can judge is handed to you with where to look, and stays open until you answer. So a correction is never lost.
+A big build fails in one common way: every part gets built well, one after another, and nobody can use the whole until the very end, if it comes. So the plan starts from the whole. **The walk** is the product's main job written as 5 to 15 steps a person does, start to finish, on the real product, ending in the moment of value and in "close it, open it again: everything is still there". It stands at the top of STATE.md, so every session starts by seeing it, and a run on the real product sets its marks, never the AI's opinion. Its first step that doesn't work is the next work.
+
+- **Thin first, then deep.** The whole walk runs once before any step is deepened. Thin means fewer cases, never a rough screen. The one thing that could sink it is tried before that, only until the question is answered.
+- **Your asks come first, and the walk goes on.** Anything you ask for is done and shown first. Then, in the same reply, your AI goes back to the first broken step, so a week of small changes can't leave the main job unbuilt.
+- **What waits on you doesn't stop it.** A thing you will explain later is built on your AI's pick where it can be swapped. Only one-way doors wait.
+- **Finished means a fresh pair of eyes did it.** When the walk runs whole, a helper that didn't build it does it as that person, what stopped it is fixed, and you get it. Your next message starts the next walk, drawn from what this one taught, and the finished walks run again with it.
+
+A walk is not only for screens. For a data pipeline it is one source, one day, one number that matches one you already trust. For a marketplace it is one real seller, one buyer and one sale. For a rebuild it is one job moved over, with the old product still there.
+
+The checklist holds the detail behind the walk. Your core concept lives in PRODUCT.md §Core concept, written during P1, and the checklist breaks it into **fragments**: the separate pieces of the core. Only the fragments the current walk needs have items, and each item says how you will know it is done; a later fragment is a name and one line until a walk reaches it, because a detailed plan for work far away is a guess. Nothing has to be ticked by hand, because `revisit-checklist` catches up by reading what changed in git. One thing is kept as you work: each piece's points, what you said must be true, in your words. Your AI writes them under the piece's item before it changes anything else, each with how it will be checked. It answers them one by one when it says done, and the save (`revisit-state`) records what each check showed. A point only you can judge is handed to you with where to look, and stays open until you answer. So a correction is never lost.
 
 **One command, checklist only.** `revisit-checklist` builds the checklist the first time, when the file is missing or still the blank template. After that, run it on its own to see where you stand, or with a note (`revisit-checklist add CSV export to reports`) to change the list. Type `/revisit-checklist` with the skills pack, `/mcp__offthemode__revisit-checklist` through the link in Claude Code, or just say "revisit the checklist". It edits only .offthemode/CHECKLIST.md, never code or other docs. If a change also affects the vision or the architecture, it names the doc to update and leaves that to you.
 
@@ -712,7 +722,7 @@ Your core concept lives in PRODUCT.md §Core concept, written during P1. The che
 
 | You run | It reports | Then |
 |---|---|---|
-| `revisit-checklist` with no checklist yet | The core concept split into fragments, in build order, one line each | Writes the file; anything already built is marked `[x]`, never `[v]` |
+| `revisit-checklist` with no checklist yet | The core concept split into fragments, in the order the walk meets them, one line each | Writes the file; anything already built is marked `[x]`, never `[v]` |
 | `revisit-checklist` | Commits since the last revisit mapped to items, the results of the cheap checks, each mark it would move with its evidence, and work that matches no item | Updates the marks, the header and the verified count, and places each ask from outside the plan as an item, its points with it |
 | `revisit-checklist <idea or change>` | The fragment it belongs in (or a new one), the job in PRODUCT.md it serves, what it disturbs, and the exact diff to the list | Applies the diff and logs one line per change |
 
@@ -720,7 +730,7 @@ Your core concept lives in PRODUCT.md §Core concept, written during P1. The che
 
 **When a fragment can be verified depends on the product.** Some fragments can be proven on their own, early: a hard interaction, a speed limit, a platform constraint. Many can't. An AI data analyst only proves itself end to end: a real question goes in, correct SQL runs, the right answer comes out, and that needs the whole chain to exist. So each fragment says `Verify: early` or `Verify: on completion`. An on-completion fragment's done-when is an end-to-end run with real inputs (for a model-driven core, the eval set passing). Neither mode is better; the checklist just records which one each fragment is.
 
-**The elite bar.** Every fragment ends with one item, "quality bars met". The bars cover correctness, speed, experience, code and safety, and each names the command in RULES.md §Commands that measures it. Bars that don't apply get deleted with a reason: a backend-only product drops the UI ones. A number a bar checks is a key in RULES.md §Budgets, never written into the bar, so a threshold changes in one place; a bar whose key the product doesn't hold checks nothing numeric. `revisit-checklist` measures what it can and says plainly what it couldn't measure, instead of calling it passing.
+**The elite bar.** Once a walk runs whole, the quality bars are checked on everything it uses. They cover correctness, speed, experience, code and safety, and each names the command in RULES.md §Commands that measures it. Bars that don't apply get deleted with a reason: a backend-only product drops the UI ones. A number a bar checks is a key in RULES.md §Budgets, never written into the bar, so a threshold changes in one place; a bar whose key the product doesn't hold checks nothing numeric. `revisit-checklist` measures what it can and says plainly what it couldn't measure, instead of calling it passing.
 
 > **Why:** A free-form session is good at momentum and bad at memory. The checklist is the memory, and `revisit-checklist` is the one step that has to be honest, so it runs checks instead of trusting claims.
 
@@ -731,10 +741,10 @@ The file starts from the CHECKLIST.md template (from get_template or the skill's
 | Header | The date of the last revisit and the verified count, for example "Verified 7/19" |
 | Marks | `[ ]` todo · `[~]` in progress · `[x]` built, not proven · `[v]` verified, evidence cited · `[-]` dropped, reason kept |
 | Vision | Thesis, moment of value and core concept, read from PRODUCT.md and never edited here |
-| Fragments | F1, F2 and on: what each one does for the person, what it depends on, its Verify mode, its items (each with a provable done-when and the guide that applies), and a closing quality item (F1.Q) |
+| Fragments | F1, F2 and on: what each one does for the person, what it depends on, its Verify mode, and, once a walk reaches it, its items (each with a provable done-when and the guide that applies) |
 | Points | Under an item, one dated line for each thing you said must be true, in your words, with its check and what the check showed: open, a result, or replaced by a newer point |
-| Foundation | Only what this product needs, each item placed by its phase: rules and memory in place first; host-ready (deploy target chosen, config checked at startup, forward-only migrations), and for a product with a UI the visual language locked and every screen and state existing, before the fragments that depend on them; the security audit and the launch checklist before launch |
-| Quality bars | The elite bar that every .Q item checks |
+| Foundation | Only what this product needs, each item placed by its phase: rules and memory in place first; host-ready (deploy target chosen, config checked at startup, forward-only migrations), and for a product with a UI the visual language and the screen states, both growing with each walk's screens; the security audit and the launch checklist before launch |
+| Quality bars | The elite bar, checked once a walk runs whole |
 | Asks outside the plan | Work that matched no item, each with its points, until `revisit-checklist` places it as an item |
 | Changes | One dated line per change to the list |
 
@@ -745,7 +755,6 @@ F2 · Ask in plain words, get the right number · depends on: F1 · Verify: on c
 For the person: ask a question about their own sales data and get the answer, with the query behind it
 - [v] F2.1 Question becomes SQL · done when: evals/sql passes 27 of 30, no case regressed · evidence: eval run 2026-09-12, commit 4f2a9c1
 - [x] F2.2 Answer shown with its query · done when: state "answer-with-sql" screenshotted at phone and wide widths · evidence:
-- [ ] F2.Q Quality bars met for F2 · evidence:
 ```
 
 The bars themselves live in one place, the Quality bars part of the CHECKLIST.md template (from get_template or the skill's templates/ folder), so there is one copy to change. Trim them to what the product needs: "(UI)" bars go when there is no interface, "(native)" bars when there is no native app, each with a one-line reason.
@@ -834,7 +843,7 @@ RISKS · score = likelihood x impact (1-5 each). Any core risk scoring 12 or mor
 - Open the whole guide when the product has no tokens yet, to add or change a token, to set a visual direction or a signature moment, or to redesign a whole surface. Offer that as its own step; never start it inside a small change.
 <!-- /offthemode:rules -->
 
-On a new product, the tokens are locked and the specimen exists before the first product screen is built; on an existing one, work inside the tokens it has and rework them as a step of their own. Tokens are named values (colour, type, space, radius, motion) that components use instead of raw numbers; the specimen is one page that renders the whole visual language. This is where "complex inside, simple outside" becomes visible: restraint, hierarchy and motion make a dense system read as one calm surface with one obvious next move.
+On a new product, the look is settled on the current walk's own screens: the tokens are locked with the first of them, and the specimen grows as walks add components, never ahead of them. On an existing one, work inside the tokens it has and rework them as a step of their own. Tokens are named values (colour, type, space, radius, motion) that components use instead of raw numbers; the specimen is one page that renders the whole visual language. This is where "complex inside, simple outside" becomes visible: restraint, hierarchy and motion make a dense system read as one calm surface with one obvious next move.
 
 > **Rule:** Prove a direction on the product's hardest real screen (the dense core surface), never on a landing page. A direction that only works on a hero is a poster, not a language.
 
@@ -1562,7 +1571,7 @@ Errors {{TOOL}} · OTLP to {{BACKEND}} · /healthz, /readyz · uptime {{TOOL}} �
 - Open the whole guide to add a primary destination, change how the product's places connect (the information architecture), or add a core journey.
 <!-- /offthemode:rules -->
 
-Get the whole product working as a shell before the core does anything. In a complex product, this is where internal complexity either gets absorbed or leaks onto the person. Navigate by nouns, put every state in the URL, model journeys as state machines, and walk the whole product as a clickable shell before any core logic exists, built against the mock server from P4.
+Get every screen the current walk uses working as a shell, with real addresses and the way between them; later screens wait for their walk. In a complex product, this is where internal complexity either gets absorbed or leaks onto the person. Navigate by nouns, put every state in the URL, model journeys as state machines, and click through the walk from its first step to its last as soon as its screens stand, before any of them is deepened.
 
 > **Trap:** The default IA (information architecture: the destinations and how they connect) is the SaaS average: a sidebar with Dashboard, Analytics, Projects, Settings. "Dashboard" is a smell, because it names the fact that nobody decided what goes there. Every primary destination should be a noun your person would say out loud.
 
@@ -1652,7 +1661,7 @@ Report the missing-cell count per screen and the order you would fix them in, hi
 
 On mobile, tabs hold 3-5 peer nouns, each with its own stack, and tapping the active tab again returns to the top of its stack. A cold deep link builds its back stack: open `/projects/12/tasks/9` from a notification, press back, and you land on the project, not outside the app. Spend the signature transition on exactly one move, into your key object, and cross-fade under reduced motion.
 
-**Milestone: the clickable skeleton.** Before any core logic, every route renders at its real URL with the real shell, layout and seed data. The core then plugs into a proven shell, and IA mistakes get caught at about 5% of what they cost once the core is built. It's also the cheapest moment to put the product in front of strangers.
+**Milestone: the clickable skeleton.** Every route the current walk uses renders at its real URL with the real shell and layout; a later route waits for its walk. The core plugs into that shell, and IA mistakes get caught at about 5% of what they cost once the core is built. It's also the cheapest moment to put the product in front of strangers.
 
 ```prompt title="Walk Every Flow"
 Walk {{?APP_URL}} with {{BROWSER_TOOL}} as a first-time user and as a power user. Collect evidence; fix nothing yet. Per route in .offthemode/ROUTES.md:
@@ -3209,7 +3218,7 @@ Setup changes no code. It writes the `.offthemode/` folder, plus one line you ap
 |---|---|
 | PRODUCT.md | Vision, core concept, person, job, moment of value, refusals, feeling, experience promises |
 | RULES.md | The standards every change is held to, the map from each kind of work to its guide, budgets and the project's commands |
-| CHECKLIST.md | The core concept split into fragments, each marked to verify early or on completion; each item has a done-when, a guide and its evidence |
+| CHECKLIST.md | The detail behind the walk: the core concept split into fragments, each marked to verify early or on completion; each item has a done-when, a guide and its evidence |
 | GLOSSARY.md | A plain-words summary for people, then the Terms the code and copy use |
 | STATE.md | Where things stand now, kept current as the work happens |
 | DECISIONS.md | Every decision, appended, never rewritten |
@@ -3279,7 +3288,7 @@ Normal sessions stay free-form. You say what you want in plain words; the files 
 2. **Say what you want.** One concern at a time: a feature, a fix, a screen.
 3. **It opens the guide.** RULES.md §Guides maps each kind of work to a guide; your AI opens the matching one before planning, once per session. For a change inside what exists, the guide's working rules are enough.
 4. **It asks to decide, never to start.** It says what it understood, what it will change and what it isn't sure of, as hypotheses ("I think X, because Y"), and settles each one in the code or docs, or in one numbered round of questions: only what you alone can settle, each with why and its pick. Meanwhile it builds what no answer changes, and your reply, in any words, starts the rest. One-way doors (lost data, money, messages to other people, a first publish) need your yes. Before it changes anything else, it writes your points, what you said must be true, under the work's checklist item, each with how it will be checked.
-5. **It builds in build order.** CHECKLIST.md lists the fragments in the order they depend on each other, core first, and your AI follows that order, held to RULES.md. You can still ask for anything at any time; revisit-checklist catches up.
+5. **It does your ask, then goes on with the walk.** Your ask is finished and shown first. Then your AI builds the first step of the walk that doesn't work yet, and the one after it, until the main job runs start to finish or only you can move it.
 6. **It verifies before it says done.** The checks pass, the thing actually ran, and screens were looked at on phone, tablet and wide widths. It says done point by point, with the check that ran and what it showed; a point only you can judge is handed to you with where to look.
 7. **It records the work.** Each point gets its result, STATE.md is updated with where things stand, decisions go to DECISIONS.md, your AI names the checklist item the work closes (revisit-checklist records the evidence and the verified mark), and a correction about how to work that you had to make twice becomes a proposed line in RULES.md §Project specifics, added on your yes.
 8. **Review in a fresh session** when the change matters: a second AI session asked to review, with no memory of building it.

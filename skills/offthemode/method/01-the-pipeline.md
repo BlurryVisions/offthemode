@@ -1,6 +1,6 @@
 ## The Pipeline
 
-The method runs in one order: the product lens, rules, plan, look and feel, backend, navigation, the core built in fragments, security, ship. Each phase has its own guide, and each one leaves something behind in `.offthemode/` or in the code.
+The method runs in one order: the product lens, rules, plan, look and feel, backend, navigation, the core, security, ship. Building does not wait for each phase to finish: the walk decides (Living Checklist). The product's main job, written as the steps a person does, runs start to finish early and thin, and each phase is done only as far as the current walk needs. Each phase has its own guide, and each one leaves something behind in `.offthemode/` or in the code.
 
 | Phase | Purpose | Output |
 |---|---|---|
@@ -8,7 +8,7 @@ The method runs in one order: the product lens, rules, plan, look and feel, back
 | P0 · Constitution | Standing rules and memory that make every prompt stronger | RULES.md, STATE.md, DECISIONS.md, loaded by your tool at every session start |
 | Expertise Injection | Load the judgment of the people who invented the tools, not a job title | Expert judgment written into RULES.md; reviews by a second, fresh AI session |
 | P1 · Vision & Skeleton | A vision precise enough that two AI tools would build the same product | PRODUCT.md, SKELETON.md |
-| Living Checklist | The plan as core fragments with provable done-whens: work free-form, revisit the list any time | CHECKLIST.md, `revisit-checklist` |
+| Living Checklist | The plan as a walk: the main job as the steps a person does, whose first broken step is always the next work; the core's fragments hold the detail | The walk in STATE.md; CHECKLIST.md, `revisit-checklist` |
 | P2 · Core Spike | Optional: prove a fragment marked "Verify: early" before building on it, when it can be proven on its own | A verdict with numbers, the core contract, a feel test with 3 people |
 | P3 · Visual Language | A real point of view, not the average's, locked in as code | PRODUCT.md §Feeling, DESIGN.md, design tokens, a specimen page, audits |
 | P4 · Backend & Infra | Boring, strong and ready to host from the first commit | Schema, API contract or sync engine, environments; choices in DECISIONS.md |

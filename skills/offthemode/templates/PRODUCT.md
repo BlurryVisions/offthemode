@@ -8,7 +8,7 @@ The vision and the core concept. Read it before any product or UX decision. Ever
 For {{PERSON}} who {{STRUGGLE}}, {{?PROJECT_NAME}} is the {{FRAME}} that {{THE_ONE_THING}}, unlike {{STATUS_QUO}}, which {{WHY_IT_FAILS_THEM}}.
 
 ## Core concept
-{{One paragraph: the idea at the heart of the product, the thing everything else serves. The checklist splits it into fragments.}}
+{{One paragraph: the idea at the heart of the product, the thing everything else serves. The walk in STATE.md is its first whole use; the checklist holds the detail.}}
 
 ## Person, job, moment
 - Person: {{a specific person in a specific situation}} · evidence {{observed, heard or hypothesis}}

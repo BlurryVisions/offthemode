@@ -111,9 +111,17 @@ function parseProduct(md) {
   return { name: h[1] || "", status: h[2] || "", sections: sections(md).filter((s) => s.title) };
 }
 
+// STATE.md's "## The walk": the main job in a sentence, then "- [x] 1 text" steps; null when there is none.
+function parseWalk(md) {
+  const body = lines(sections(md).find((s) => /^The walk/i.test(s.title))?.body);
+  const steps = body.map((l) => l.match(/^- \[([ x])\] (\d+)\.? (.+)$/)).filter(Boolean).map((m) => ({ n: Number(m[2]), text: m[3].trim(), works: m[1] === "x" }));
+  return steps.length ? { job: (body.find((l) => l.trim() && !l.startsWith("- ")) || "").split(" · run by")[0].trim(), steps } : null;
+}
+
 function parseState(md) {
   const h = headerLine(md);
   return {
+    walk: parseWalk(md),
     updated: (h[1] || "").replace(/^updated\s*/, ""),
     sections: sections(md).filter((s) => s.title).map((s) => ({
       title: s.title,

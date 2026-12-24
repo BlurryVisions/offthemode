@@ -11,7 +11,7 @@
 - Open the whole guide to add a primary destination, change how the product's places connect (the information architecture), or add a core journey.
 <!-- /offthemode:rules -->
 
-Get the whole product working as a shell before the core does anything. In a complex product, this is where internal complexity either gets absorbed or leaks onto the person. Navigate by nouns, put every state in the URL, model journeys as state machines, and walk the whole product as a clickable shell before any core logic exists, built against the mock server from P4.
+Get every screen the current walk uses working as a shell, with real addresses and the way between them; later screens wait for their walk. In a complex product, this is where internal complexity either gets absorbed or leaks onto the person. Navigate by nouns, put every state in the URL, model journeys as state machines, and click through the walk from its first step to its last as soon as its screens stand, before any of them is deepened.
 
 > **Trap:** The default IA (information architecture: the destinations and how they connect) is the SaaS average: a sidebar with Dashboard, Analytics, Projects, Settings. "Dashboard" is a smell, because it names the fact that nobody decided what goes there. Every primary destination should be a noun your person would say out loud.
 
@@ -101,7 +101,7 @@ Report the missing-cell count per screen and the order you would fix them in, hi
 
 On mobile, tabs hold 3-5 peer nouns, each with its own stack, and tapping the active tab again returns to the top of its stack. A cold deep link builds its back stack: open `/projects/12/tasks/9` from a notification, press back, and you land on the project, not outside the app. Spend the signature transition on exactly one move, into your key object, and cross-fade under reduced motion.
 
-**Milestone: the clickable skeleton.** Before any core logic, every route renders at its real URL with the real shell, layout and seed data. The core then plugs into a proven shell, and IA mistakes get caught at about 5% of what they cost once the core is built. It's also the cheapest moment to put the product in front of strangers.
+**Milestone: the clickable skeleton.** Every route the current walk uses renders at its real URL with the real shell and layout; a later route waits for its walk. The core plugs into that shell, and IA mistakes get caught at about 5% of what they cost once the core is built. It's also the cheapest moment to put the product in front of strangers.
 
 ```prompt title="Walk Every Flow"
 Walk {{?APP_URL}} with {{BROWSER_TOOL}} as a first-time user and as a power user. Collect evidence; fix nothing yet. Per route in .offthemode/ROUTES.md:

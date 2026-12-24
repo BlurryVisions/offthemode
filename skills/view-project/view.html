@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2BbBkXYYJbymaosr81pUzF9lyvXu4jdbRQqYpLhT7eg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-w0YOy6SwWUD2JNGiPLnKlUzf6PQMV3nrWVONARRyDAA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The view: your project's checklist and plan on one page · Off the Mode</title>
@@ -204,6 +204,10 @@ ol,ul{margin:0; padding:0}
 .keyed{list-style:none; display:grid; gap:var(--s-4)}
 .keyed li{display:grid; grid-template-columns:var(--tag) 1fr; gap:var(--s-4); align-items:start; font-size:var(--fs-4); line-height:var(--lh-item); overflow-wrap:anywhere}
 .keyed li:first-child p{font-weight:var(--wt-semi)}
+.keyed.walk{margin-top:var(--s-4)}
+.keyed.walk li p{font-weight:inherit}
+.keyed.walk li[aria-current] p{font-weight:var(--wt-semi)}
+.keyed.walk .mk{margin-top:calc((var(--fs-4) * var(--lh-item) - var(--mk)) / 2)}
 .keyed .hex{margin-top:var(--s-0)}
 
 /* key plan */
@@ -380,7 +384,7 @@ strong{font-weight:var(--wt-semi)}
   .tb{display:contents}
   .tb-top{order:1; background:var(--paper); display:grid; grid-template-columns:1fr 1fr; border-bottom:var(--w-heavy) solid var(--line-strong)}
   .tb-top > .cell{grid-column:1 / -1}
-  .tb-top > .cell-project{order:1} .tb-top > .cell-missing{order:2}
+  .tb-top > .cell-project,.tb-top > .cell-walk{order:1} .tb-top > .cell-missing{order:2}
   .tb-top > .cell-stamp{order:3; grid-column:1; border-right:var(--w-hair) solid var(--line-strong)}
   .tb-top > .cell-key{order:4; grid-column:2}
   .tb-top > .cell-next{order:5}
@@ -564,9 +568,17 @@ function parseProduct(md) {
   return { name: h[1] || "", status: h[2] || "", sections: sections(md).filter((s) => s.title) };
 }
 
+// STATE.md's "## The walk": the main job in a sentence, then "- [x] 1 text" steps; null when there is none.
+function parseWalk(md) {
+  const body = lines(sections(md).find((s) => /^The walk/i.test(s.title))?.body);
+  const steps = body.map((l) => l.match(/^- \[([ x])\] (\d+)\.? (.+)$/)).filter(Boolean).map((m) => ({ n: Number(m[2]), text: m[3].trim(), works: m[1] === "x" }));
+  return steps.length ? { job: (body.find((l) => l.trim() && !l.startsWith("- ")) || "").split(" · run by")[0].trim(), steps } : null;
+}
+
 function parseState(md) {
   const h = headerLine(md);
   return {
+    walk: parseWalk(md),
     updated: (h[1] || "").replace(/^updated\s*/, ""),
     sections: sections(md).filter((s) => s.title).map((s) => ({
       title: s.title,
@@ -791,6 +803,13 @@ function missingCell(ctx) {
   for (const f of gaps) { const k = `${fileGap(ctx, f.file)} ${f.writer}`; groups.set(k, [...(groups.get(k) || []), f]); }
   return `<div class="cell cell-missing"><span class="lab">Missing from this folder</span><ul class="missing">${[...groups.values()].map((fs) => `<li>${gapLine(ctx, fs)}</li>`).join("")}</ul></div>`;
 }
+// The main job step by step: what works today, and the first step that doesn't, which is the next work.
+function walkHTML(w) {
+  if (!w) return "";
+  const on = w.steps.filter((s) => s.works).length, brk = w.steps.find((s) => !s.works);
+  const step = (s) => `<li${s === brk ? ' aria-current="step"' : ""}><i class="mk mk-${s.works ? "verified" : "todo"}" role="img" aria-label="${s.works ? "works" : "not yet"}"></i><p>${inline(s.text)}${s === brk ? " <small>(being built next)</small>" : ""}</p></li>`;
+  return `<div class="cell cell-walk"><span class="lab">The main job · ${on} of ${w.steps.length} steps work</span><p class="psub">${inline(w.job)}</p><ol class="keyed walk">${w.steps.map(step).join("")}</ol></div>`;
+}
 function nextCell(ctx) {
   const none = ctx.d.present.includes("STATE.md") ? "STATE.md has no next steps yet." : "No STATE.md, so no next steps to show.";
   const body = ctx.next.length ? `<ol class="keyed">${ctx.next.map((t, i) => `<li id="next-${i + 1}">${hex(i + 1)}<p>${inline(t)}</p></li>`).join("")}</ol>` : `<p class="psub">${none}</p>`;
@@ -854,9 +873,9 @@ function indexHTML(ctx) {
 // Tablet and phone put the missing files second with CSS order.
 function tbHTML(d, ctx) {
   const bars = (ctx.c.qualityBars || []).map((b) => `<li><span>${inline(b)}</span></li>`).join("");
-  return '<aside class="tb" aria-label="Title block"><div class="tb-top">' + projectCell(d, ctx) + stampCell(ctx) + nextCell(ctx) + missingCell(ctx) + keyCell(ctx) + "</div>" +
+  return '<aside class="tb" aria-label="Title block"><div class="tb-top">' + projectCell(d, ctx) + walkHTML(d.state?.walk) + stampCell(ctx) + nextCell(ctx) + missingCell(ctx) + keyCell(ctx) + "</div>" +
     '<div class="tb-rest">' + fieldsHTML(d, ctx) + revisionsHTML(ctx) + indexHTML(ctx) +
-    (bars ? `<div class="cell"><span class="lab">General notes · quality bars, checked by each fragment's Q item</span><ol class="gnotes">${bars}</ol></div>` : "") +
+    (bars ? `<div class="cell"><span class="lab">General notes · quality bars, checked once a walk runs whole</span><ol class="gnotes">${bars}</ol></div>` : "") +
     '<div class="cell"><button type="button" class="btn-quiet" data-open>Open another .offthemode folder</button></div></div></aside>';
 }
 
@@ -919,7 +938,7 @@ function stateHTML(d, ctx) {
   if (fileGap(ctx, f.file)) return open + gapRow(ctx, f) + "</section>";
   const now = stateSection(d, /^Now/);
   const pointer = ctx.next.length ? `Keyed notes ${ctx.next.map((_, i) => `<a href="#next-${i + 1}">${i + 1}</a>`).join(", ")} in the title block, also tagged on the board where they land.` : "No next steps written yet.";
-  const groups = (st.sections || []).filter((s) => !/^Now|^Next/.test(s.title)).map((g) => {
+  const groups = (st.sections || []).filter((s) => !/^Now|^Next|^The walk/.test(s.title)).map((g) => {
     const t = splitTitle(g.title), items = sectionItems(g);
     return `<div class="lr"><div class="l"><h3>${esc(t.t)}</h3>${t.sub ? `<span class="sub">${esc(t.sub)}</span>` : ""}</div><div class="r">` +
       (items.length ? `<ol class="notes">${items.map((x) => `<li><span>${lead(x)}</span></li>`).join("")}</ol>` : '<p class="pointer">Nothing here.</p>') + "</div></div>";

@@ -119,7 +119,7 @@ Setup changes no code. It writes the `.offthemode/` folder, plus one line you ap
 |---|---|
 | PRODUCT.md | Vision, core concept, person, job, moment of value, refusals, feeling, experience promises |
 | RULES.md | The standards every change is held to, the map from each kind of work to its guide, budgets and the project's commands |
-| CHECKLIST.md | The core concept split into fragments, each marked to verify early or on completion; each item has a done-when, a guide and its evidence |
+| CHECKLIST.md | The detail behind the walk: the core concept split into fragments, each marked to verify early or on completion; each item has a done-when, a guide and its evidence |
 | GLOSSARY.md | A plain-words summary for people, then the Terms the code and copy use |
 | STATE.md | Where things stand now, kept current as the work happens |
 | DECISIONS.md | Every decision, appended, never rewritten |
